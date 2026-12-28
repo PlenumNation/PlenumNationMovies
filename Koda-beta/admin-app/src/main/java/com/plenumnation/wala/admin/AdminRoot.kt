@@ -1,0 +1,318 @@
+package com.plenumnation.wala.admin
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.storage.FirebaseStorage
+import java.util.UUID
+
+private val auth by lazy { FirebaseAuth.getInstance() }
+private val db by lazy { FirebaseFirestore.getInstance() }
+private val storage by lazy { FirebaseStorage.getInstance() }
+
+private enum class AdminTab(val label: String) {
+    OVERVIEW("Overview"), MUSIC("Music"), VIDEOS("Videos"), YOUTUBE("YouTube"),
+    USERS("Users"), PAYMENTS("Payments"), NOTICES("Notices"), SETTINGS("Settings")
+}
+
+@Composable
+fun AdminRoot() {
+    var signedIn by remember { mutableStateOf(auth.currentUser != null) }
+    var verified by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    LaunchedEffect(signedIn) {
+        if (signedIn) {
+            busy = true
+            auth.currentUser?.getIdToken(true)
+                ?.addOnSuccessListener { result ->
+                    verified = result.claims["admin"] == true
+                    if (!verified) error = "यो खातामा Firebase admin=true अधिकार छैन। Firebase Admin SDK बाट अधिकार दिनुपर्छ।"
+                    busy = false
+                }?.addOnFailureListener {
+                    verified = false
+                    error = it.localizedMessage ?: "Admin अधिकार जाँच हुन सकेन।"
+                    busy = false
+                } ?: run { signedIn = false; busy = false }
+        } else verified = false
+    }
+
+    if (verified) {
+        AdminWorkspace(onSignOut = {
+            auth.signOut()
+            signedIn = false
+            verified = false
+            error = null
+        })
+    } else {
+        AdminLogin(
+            email = email, onEmail = { email = it },
+            password = password, onPassword = { password = it },
+            busy = busy, error = error,
+            onLogin = {
+                if (email.isBlank() || password.isBlank()) {
+                    error = "Email र password दुवै लेख्नुहोस्।"
+                } else {
+                    busy = true
+                    error = null
+                    auth.signInWithEmailAndPassword(email.trim(), password)
+                        .addOnSuccessListener { signedIn = true }
+                        .addOnFailureListener {
+                            busy = false
+                            error = it.localizedMessage ?: "Login असफल भयो।"
+                        }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AdminLogin(
+    email: String, onEmail: (String) -> Unit,
+    password: String, onPassword: (String) -> Unit,
+    busy: Boolean, error: String?, onLogin: () -> Unit
+) {
+    Surface(Modifier.fillMaxSize(), color = AdminBackground) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp).wrapContentHeight(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("PLENUM NATION", color = AdminAccentPurple, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Text("Admin Control Center", color = AdminTextPrimary, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("सुरक्षित Admin खाताबाट मात्र प्रवेश गर्न सकिन्छ।", color = AdminTextMuted)
+            OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Admin email") }, singleLine = true)
+            OutlinedTextField(password, onPassword, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true)
+            if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+            Button(onClick = onLogin, Modifier.fillMaxWidth(), enabled = !busy) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Secure Sign In")
+            }
+            Text("Admin अधिकार app भित्रबाट आफैँ सिर्जना हुँदैन। Firebase custom claim आवश्यक छ।", color = AdminTextMuted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun AdminWorkspace(onSignOut: () -> Unit) {
+    var tab by remember { mutableStateOf(AdminTab.OVERVIEW) }
+    var media by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
+    var users by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
+    var payments by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(refresh) {
+        val regs = mutableListOf<ListenerRegistration>()
+        regs += db.collection("media").addSnapshotListener { s, e ->
+            if (e != null) error = e.localizedMessage else media = s?.documents ?: emptyList()
+        }
+        regs += db.collection("users").addSnapshotListener { s, e ->
+            if (e != null) error = e.localizedMessage else users = s?.documents ?: emptyList()
+        }
+        regs += db.collection("paymentRequests").addSnapshotListener { s, e ->
+            if (e != null) error = e.localizedMessage else payments = s?.documents ?: emptyList()
+        }
+        onDispose { regs.forEach { it.remove() } }
+    }
+
+    Scaffold(
+        containerColor = AdminBackground,
+        topBar = {
+            TopAppBar(
+                title = { Text("Plenum Nation Admin", color = AdminTextPrimary, fontWeight = FontWeight.Bold) },
+                actions = { TextButton(onClick = onSignOut) { Text("Sign out") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = AdminBackground)
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = AdminSurface) {
+                listOf(AdminTab.OVERVIEW, AdminTab.MUSIC, AdminTab.VIDEOS, AdminTab.USERS, AdminTab.PAYMENTS, AdminTab.NOTICES, AdminTab.SETTINGS).forEach { item ->
+                    NavigationBarItem(
+                        selected = tab == item, onClick = { tab = item },
+                        icon = { Text(item.label.take(1)) }, label = { Text(item.label, maxLines = 1) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
+        ) {
+            if (error != null) item { Text(error!!, color = MaterialTheme.colorScheme.error) }
+            when (tab) {
+                AdminTab.OVERVIEW -> {
+                    item { Text("Live overview", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                    item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AdminMetric("Users", users.size.toString(), Modifier.weight(1f))
+                        AdminMetric("Media", media.size.toString(), Modifier.weight(1f))
+                        AdminMetric("Payments", payments.count { it.getString("status") == "pending" }.toString(), Modifier.weight(1f))
+                    } }
+                    item { Text("Recent media", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium) }
+                    items(media.take(8), key = { it.id }) { doc -> MediaRow(doc, onDelete = { doc.reference.delete() }) }
+                }
+                AdminTab.MUSIC -> item { MediaManager("music", media.filter { it.getString("type") == "music" }) }
+                AdminTab.VIDEOS -> item { MediaManager("video", media.filter { it.getString("type") == "video" }) }
+                AdminTab.YOUTUBE -> item { MediaManager("youtube", media.filter { it.getString("type") == "youtube" }) }
+                AdminTab.USERS -> {
+                    item { Text("User management", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall) }
+                    items(users, key = { it.id }) { user ->
+                        val blocked = user.getBoolean("blocked") == true
+                        Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(user.getString("displayName") ?: user.getString("email") ?: user.id, color = AdminTextPrimary)
+                                    Text(user.id, color = AdminTextMuted, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (blocked) "Blocked" else "Active", color = if (blocked) AdminAccentRed else Color(0xFF22C55E))
+                                }
+                                TextButton(onClick = {
+                                    user.reference.update("blocked", !blocked, "updatedAt", System.currentTimeMillis())
+                                }) { Text(if (blocked) "Unblock" else "Block") }
+                            }
+                        }
+                    }
+                }
+                AdminTab.PAYMENTS -> {
+                    item { Text("Payment approvals", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall) }
+                    items(payments, key = { it.id }) { p ->
+                        Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Rs. ${p.getLong("amount") ?: 0L} • ${p.getString("provider") ?: "Manual"}", color = AdminTextPrimary, fontWeight = FontWeight.Bold)
+                                Text("UID: ${p.getString("uid") ?: "—"}", color = AdminTextMuted)
+                                Text("Status: ${p.getString("status") ?: "unknown"}", color = AdminTextSecondary)
+                                if (p.getString("status") == "pending") Row {
+                                    TextButton(onClick = { p.reference.update("status", "approved", "reviewedAt", System.currentTimeMillis()) }) { Text("Approve") }
+                                    TextButton(onClick = { p.reference.update("status", "rejected", "reviewedAt", System.currentTimeMillis()) }) { Text("Reject") }
+                                }
+                            }
+                        }
+                    }
+                }
+                AdminTab.NOTICES -> item { NoticeComposer() }
+                AdminTab.SETTINGS -> {
+                    item { Text("App settings", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall) }
+                    item { Text("Premium plans: रु. ९९ / महिना • रु. ९९९ / वर्ष", color = AdminTextPrimary) }
+                    item { Text("AdMob test/live IDs र payment merchant credentials server-side configuration बाट मात्र राख्नुहोस्।", color = AdminTextMuted) }
+                    item { OutlinedButton(onClick = { refresh++ }) { Text("Refresh live data") } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated)) {
+        Column(Modifier.padding(12.dp)) {
+            Text(label, color = AdminTextMuted)
+            Text(value, color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
+    var title by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri = it }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(when(type) { "music" -> "Music & Songs"; "video" -> "Video library"; else -> "YouTube catalogue" }, color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
+        OutlinedTextField(subtitle, { subtitle = it }, Modifier.fillMaxWidth(), label = { Text("Artist / category") }, singleLine = true)
+        if (type == "youtube") {
+            OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("YouTube video URL") })
+        } else {
+            OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Media URL (optional if uploading)") })
+            OutlinedButton(onClick = { picker.launch(if (type == "music") "audio/*" else "video/*") }) { Text(if (selectedUri == null) "Choose file" else "File selected") }
+        }
+        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
+        Button(
+            enabled = !busy && title.isNotBlank() && (url.isNotBlank() || selectedUri != null),
+            onClick = {
+                busy = true
+                message = null
+                val save: (String) -> Unit = { finalUrl ->
+                    val doc = hashMapOf<String, Any>(
+                        "title" to title.trim(), "subtitle" to subtitle.trim(),
+                        "description" to description.trim(), "url" to finalUrl,
+                        "type" to type, "status" to "published",
+                        "updatedAt" to System.currentTimeMillis()
+                    )
+                    db.collection("media").add(doc)
+                        .addOnSuccessListener { busy = false; title = ""; subtitle = ""; url = ""; description = ""; selectedUri = null; message = "Saved to live catalogue." }
+                        .addOnFailureListener { busy = false; message = it.localizedMessage }
+                }
+                val uri = selectedUri
+                if (uri != null) {
+                    val path = "media/${type}/${UUID.randomUUID()}"
+                    storage.reference.child(path).putFile(uri)
+                        .continueWithTask { task ->
+                            if (!task.isSuccessful) throw (task.exception ?: Exception("Upload failed"))
+                            storage.reference.child(path).downloadUrl
+                        }.addOnSuccessListener { save(it.toString()) }
+                        .addOnFailureListener { busy = false; message = it.localizedMessage }
+                } else save(url.trim())
+            }
+        ) { Text(if (busy) "Saving…" else "Publish") }
+        if (message != null) Text(message!!, color = AdminTextSecondary)
+        Text("Catalogue", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium)
+        items.forEach { doc -> MediaRow(doc, onDelete = { doc.reference.delete() }) }
+    }
+}
+
+@Composable
+private fun MediaRow(doc: DocumentSnapshot, onDelete: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text(doc.getString("title") ?: "(untitled)", color = AdminTextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(doc.getString("type") ?: "", color = AdminTextMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            TextButton(onClick = onDelete) { Text("Delete", color = AdminAccentRed) }
+        }
+    }
+}
+
+@Composable
+private fun NoticeComposer() {
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Publish announcement", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Notice title") })
+        OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth(), label = { Text("Message") }, minLines = 3)
+        Button(enabled = title.isNotBlank() && body.isNotBlank(), onClick = {
+            db.collection("announcements").add(mapOf("title" to title.trim(), "body" to body.trim(), "active" to true, "createdAt" to System.currentTimeMillis()))
+                .addOnSuccessListener { title = ""; body = ""; message = "Announcement published." }
+                .addOnFailureListener { message = it.localizedMessage }
+        }) { Text("Publish notice") }
+        if (message != null) Text(message!!, color = AdminTextSecondary)
+        Text("Push notification पठाउन trusted Cloud Function आवश्यक हुन्छ; client बाट FCM server key राखिएको छैन।", color = AdminTextMuted, style = MaterialTheme.typography.bodySmall)
+    }
+}
