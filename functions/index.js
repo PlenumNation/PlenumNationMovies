@@ -1,0 +1,39 @@
+const { initializeApp } = require("firebase-admin/app");
+const { getMessaging } = require("firebase-admin/messaging");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+
+initializeApp();
+
+/**
+ * Broadcasts active announcements to users who subscribed to the
+ * "plenum_all" FCM topic from the User App.
+ *
+ * The trigger runs in a trusted server environment; no FCM server key
+ * or service-account credential is shipped inside either Android APK.
+ */
+exports.broadcastAnnouncement = onDocumentCreated(
+  {
+    document: "announcements/{announcementId}",
+    region: "asia-southeast1",
+  },
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+
+    const announcement = snapshot.data() || {};
+    if (announcement.active !== true) return;
+
+    const title = String(announcement.title || "Plenum Nation").trim();
+    const body = String(announcement.body || announcement.message || "").trim();
+    if (!body) return;
+
+    await getMessaging().send({
+      topic: "plenum_all",
+      notification: { title, body },
+      data: {
+        type: "announcement",
+        announcementId: String(event.params.announcementId),
+      },
+    });
+  }
+);
