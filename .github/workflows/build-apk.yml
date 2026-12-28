@@ -50,6 +50,9 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:assembleDebug :admin-app:assembleDebug --no-daemon --stacktrace
 
+      - name: Validate Firebase Functions syntax
+        run: node --check functions/index.js
+
       - name: Collect APKs
         run: |
           mkdir -p dist
