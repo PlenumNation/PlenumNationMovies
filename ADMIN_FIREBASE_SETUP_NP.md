@@ -17,9 +17,10 @@ await getAuth().setCustomUserClaims('REPLACE_WITH_ADMIN_UID', { admin: true });
 5. Sign in with that email/password in the Admin app. The app refreshes the ID token and refuses access unless the `admin` claim is true.
 
 ## Data collections
-- `media/{id}`: `title`, `subtitle`, `description`, `url`, `type` (`music`, `video`, `youtube`), `status` (`published`), `updatedAt`.
+- `media/{id}`: `title`, `subtitle`, `description`, `url`, `type` (`music`, `video`, `youtube`), `status` (`published`), optional `storagePath` for files uploaded by Admin, and `updatedAt`.
 - `users/{uid}`: `displayName`, `email`, `blocked`, `updatedAt`.
-- `paymentRequests/{id}`: `uid`, `amount`, `provider`, `status` (`pending`, `approved`, `rejected`).
+- `paymentRequests/{id}`: `uid`, `amount`, `plan` (`monthly` or `yearly`), `provider`, `status` (`pending`, `approved`, `rejected`). Admin approval atomically marks the request approved and writes `subscriptions/{uid}` with the plan and its 30-day or 365-day expiry. This is manual review, not automated gateway verification.
+- `subscriptions/{uid}`: `uid`, `plan`, `status` (`active`), `amount`, `provider`, `paymentRequestId`, `startedAt`, `expiresAt`, `updatedAt`.
 - `announcements/{id}`: `title`, `body`, `active`, `createdAt`.
 
 ## Deploy rules
