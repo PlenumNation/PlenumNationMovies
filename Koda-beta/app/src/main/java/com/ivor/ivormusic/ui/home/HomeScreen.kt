@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -562,12 +564,14 @@ fun HomeScreen(
     val subscriptionsScrollState = rememberLazyListState()
     val musicLibraryScrollState = rememberLazyListState()
     val videoLibraryScrollState = rememberLazyListState()
+    val moviesScrollState = rememberLazyListState()
 
     // Which of the above the visible tab is currently driving.
     val currentTabScrollState = when (selectedTab) {
         0 -> if (videoMode) videoHomeScrollState else musicHomeScrollState
         1 -> if (videoMode) videoSearchScrollState else musicSearchScrollState
         2 -> if (videoMode) subscriptionsScrollState else musicLibraryScrollState
+        4 -> moviesScrollState
         else -> videoLibraryScrollState
     }
 
@@ -1983,6 +1987,43 @@ fun HomeScreen(
                             )
                         }
                     }
+                    4 -> {
+                        val moviesContext = androidx.compose.ui.platform.LocalContext.current
+                        com.ivor.ivormusic.ui.movies.MoviesScreen(
+                            contentPadding = listContentPadding,
+                            listState = moviesScrollState,
+                            onWatchMovie = { movie ->
+                                val directItem = movie.toVideoItem(useTrailer = false)
+                                if (directItem != null) {
+                                    onNavigateToVideoPlayer(directItem)
+                                } else {
+                                    val searchQuery = android.net.Uri.encode(
+                                        "${movie.title} ${movie.releaseYear} full movie"
+                                    )
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://www.youtube.com/results?search_query=$searchQuery")
+                                    )
+                                    runCatching { moviesContext.startActivity(intent) }
+                                }
+                            },
+                            onWatchTrailer = { movie ->
+                                val trailerItem = movie.toVideoItem(useTrailer = true)
+                                if (trailerItem != null) {
+                                    onNavigateToVideoPlayer(trailerItem)
+                                } else {
+                                    val searchQuery = android.net.Uri.encode(
+                                        "${movie.title} ${movie.releaseYear} official trailer"
+                                    )
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://www.youtube.com/results?search_query=$searchQuery")
+                                    )
+                                    runCatching { moviesContext.startActivity(intent) }
+                                }
+                            }
+                        )
+                    }
                 }
             }
         } else {
@@ -2068,6 +2109,11 @@ fun HomeScreen(
                         destination.tabId,
                         stringResource(R.string.tab_home),
                         Pair(Icons.Rounded.Home, Icons.Outlined.Home)
+                    )
+                    VideoHomeDestination.MOVIES -> Triple(
+                        destination.tabId,
+                        stringResource(R.string.tab_movies),
+                        Pair(Icons.Rounded.Movie, Icons.Outlined.Movie)
                     )
                     VideoHomeDestination.SEARCH -> Triple(
                         destination.tabId,

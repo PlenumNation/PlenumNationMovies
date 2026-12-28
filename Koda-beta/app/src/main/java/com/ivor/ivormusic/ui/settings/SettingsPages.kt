@@ -87,6 +87,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Recommend
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Search
@@ -1576,12 +1577,14 @@ private fun VideoHomeDestinationRow(
 ) {
     val title = when (destination) {
         VideoHomeDestination.HOME -> stringResource(R.string.tab_home)
+        VideoHomeDestination.MOVIES -> stringResource(R.string.tab_movies)
         VideoHomeDestination.SEARCH -> stringResource(R.string.tab_search)
         VideoHomeDestination.SUBSCRIPTIONS -> stringResource(R.string.tab_subs)
         VideoHomeDestination.LIBRARY -> stringResource(R.string.tab_library)
     }
     val icon = when (destination) {
         VideoHomeDestination.HOME -> Icons.Rounded.Home
+        VideoHomeDestination.MOVIES -> Icons.Rounded.Movie
         VideoHomeDestination.SEARCH -> Icons.Rounded.Search
         VideoHomeDestination.SUBSCRIPTIONS -> Icons.Rounded.Subscriptions
         VideoHomeDestination.LIBRARY -> Icons.Rounded.VideoLibrary

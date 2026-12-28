@@ -90,6 +90,7 @@
 
     <!-- Bottom navigation tabs. Doubles as each tab icon's contentDescription. -->
     <string name="tab_home">Home</string>
+    <string name="tab_movies">Movies</string>
     <string name="tab_search">Search</string>
     <string name="tab_subs">Subs</string>
     <string name="tab_library">Library</string>
@@ -4517,4 +4518,45 @@
     <string name="friends_playlist_first_sub">Everyone you invite can add to it</string>
     <string name="friends_playlist_from">Turn into a shared playlist</string>
     <string name="friends_invite_almost">Almost there. They show up in your friends as soon as their Koda answers.</string>
+
+    <!-- Movies feature -->
+    <string name="movies_title">Movies</string>
+    <string name="movies_subtitle">Browse, search, and discover films</string>
+    <string name="movies_search_hint">Search titles, directors, cast, genres…</string>
+    <string name="movies_clear_search">Clear search</string>
+    <string name="movies_filters">Filters and sort</string>
+    <string name="movies_filter_sort_title">Filter &amp; sort</string>
+    <string name="movies_sort_by">Sort by</string>
+    <string name="movies_release_era">Release era</string>
+    <string name="movies_min_rating">Minimum rating</string>
+    <string name="movies_genre">Genre</string>
+    <string name="movies_all_genres">All</string>
+    <string name="movies_all_languages">All languages</string>
+    <string name="movies_apply_filters">Show results</string>
+    <string name="movies_reset_filters">Reset</string>
+    <string name="movies_featured">Featured</string>
+    <string name="movies_top_rated">Top rated</string>
+    <string name="movies_classics">Classic cinema</string>
+    <string name="movies_all_movies">All movies</string>
+    <string name="movies_results_count">%1$d results</string>
+    <string name="movies_empty_title">No movies match your filters</string>
+    <string name="movies_empty_subtitle">Try a different search term or clear your active filters.</string>
+    <string name="movies_refresh">Refresh catalog</string>
+    <string name="movies_watch">Watch</string>
+    <string name="movies_watch_now">Watch now</string>
+    <string name="movies_find_on_youtube">Find on YouTube</string>
+    <string name="movies_trailer">Trailer</string>
+    <string name="movies_details">Details</string>
+    <string name="movies_overview">Overview</string>
+    <string name="movies_no_overview">No synopsis available for this title yet.</string>
+    <string name="movies_director">Director</string>
+    <string name="movies_cast">Cast</string>
+    <string name="movies_language">Language</string>
+    <string name="movies_country">Country</string>
+    <string name="movies_source">Source</string>
+    <string name="movies_source_live">Live</string>
+    <string name="movies_source_catalog">Catalog</string>
+    <string name="movies_more_like_this">More like this</string>
+    <string name="movies_premium_badge">Premium</string>
+    <string name="movies_back">Back</string>
 </resources>

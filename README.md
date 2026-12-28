@@ -1,35 +1,27 @@
 # Plenum Nation Movies
 
-Plenum Nation is the planned Android entertainment platform for music and video in one app.
+Plenum Nation is an Android entertainment app (music, video, and movies) built in Kotlin and Jetpack Compose, accompanied by a starter admin companion app.
 
 ## Repository layout
 
-The source project will be organized as:
+- `Koda-beta/` — Active Android Gradle project (`settings.gradle.kts`, `gradlew`, modules)
+  - `Koda-beta/app/` — User app (`com.plenumnation.wala`, label `Plenum Nation`)
+    - Dedicated **Movies** tab in Video mode (`data/movies/`, `ui/movies/`): browse featured/top-rated/classic shelves, live search across title/director/cast/genre, filter & sort sheet (genre, release era, minimum rating, language), full movie detail screen with related movies, direct player launch when a Firestore entry includes a `youtubeVideoId`, and official YouTube search fallback for catalog entries.
+    - Existing music & video streaming, local library, downloads, and settings flows.
+  - `Koda-beta/admin-app/` — Companion Admin app scaffold (`com.plenumnation.wala.admin`)
+  - `Koda-beta/firestore.rules` & `Koda-beta/storage.rules` — Starter role-based Firebase security rules (`media` collection stores published movies).
+- `.github/workflows/build-apk.yml` — GitHub Actions CI workflow that runs Movies unit tests and builds debug APKs for `:app` and `:admin-app`.
 
-- `user-app/` — Android user application (music and video player)
-- `admin-app/` — separate Android administration application
-- `firebase/` — Firebase rules, indexes, and backend configuration
-- `docs/` — setup, build, release, and administration guides
+## Build & test locally
 
-## Planned capabilities
+Requirements: JDK 21 and Android SDK platform `android-37.1` (for `:app`).
 
-### User app
-- Browse and play movies, videos, and music
-- Search and category browsing
-- YouTube video integration using official YouTube links/player flows
-- Firebase-backed user authentication and content metadata
-
-### Admin app
-- Manage movies, videos, and songs
-- Manage YouTube entries
-- User management, including block/unblock
-- Dashboard and analytics
-- Push notifications and app settings
-
-## Build status
-
-This repository was empty when initialized. The complete Android source has **not** yet been uploaded. The existing local Android Studio project (`Koda-beta`) must be supplied or pushed into this repository before APKs can be built from GitHub.
+```bash
+cd Koda-beta
+./gradlew :app:testDebugUnitTest --tests "com.ivor.ivormusic.data.movies.*"
+./gradlew :app:assembleDebug :admin-app:assembleDebug
+```
 
 ## Security
 
-Do not commit service-account private keys, signing keys, passwords, or other secrets. Use local configuration or GitHub Actions secrets for sensitive values. Firebase client configuration should be checked for the correct Android application IDs before release.
+Do not commit service-account private keys, signing keys, passwords, or other secrets. Use local configuration or GitHub Actions secrets (`GOOGLE_SERVICES_JSON_B64`, etc.) for sensitive values. See `Koda-beta/PLENUM_NATION_SETUP_NP.md` for Firebase Admin claim and setup notes.

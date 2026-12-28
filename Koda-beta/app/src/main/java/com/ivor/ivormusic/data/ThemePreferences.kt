@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Stable destinations in Video mode's bottom navigation. Persist [storageId], never the ordinal. */
 enum class VideoHomeDestination(val tabId: Int, val storageId: String) {
     HOME(0, "home"),
+    MOVIES(4, "movies"),
     SEARCH(1, "search"),
     SUBSCRIPTIONS(2, "subscriptions"),
     LIBRARY(3, "library");
@@ -1928,14 +1929,14 @@ class ThemePreferences(context: Context) {
     /** Root Home destination restored after Koda is recreated. */
     fun getLastHomeTab(videoMode: Boolean): Int {
         val key = if (videoMode) KEY_LAST_VIDEO_TAB else KEY_LAST_MUSIC_TAB
-        val lastValidTab = if (videoMode) 3 else 2
+        val lastValidTab = if (videoMode) 4 else 2
         return prefs.getInt(key, 0).coerceIn(0, lastValidTab)
     }
 
     /** Music and video keep separate positions because their tab sets differ. */
     fun setLastHomeTab(videoMode: Boolean, tab: Int) {
         val key = if (videoMode) KEY_LAST_VIDEO_TAB else KEY_LAST_MUSIC_TAB
-        val lastValidTab = if (videoMode) 3 else 2
+        val lastValidTab = if (videoMode) 4 else 2
         prefs.edit().putInt(key, tab.coerceIn(0, lastValidTab)).apply()
     }
 

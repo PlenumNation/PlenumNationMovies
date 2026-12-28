@@ -3,26 +3,34 @@ name: Build Android APK
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Koda-beta
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
+
+      - name: Accept Android SDK licenses and install SDK 37.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
 
       - name: Inject Firebase google-services.json
         env:
@@ -33,22 +41,23 @@ jobs:
             echo "$GS_B64" | base64 --decode > app/google-services.json
           fi
 
-      - name: Build Debug APK
+      - name: Run Movies unit tests
         run: |
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          else
-            gradle assembleDebug --no-daemon --stacktrace
-          fi
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --tests "com.ivor.ivormusic.data.movies.*" --no-daemon --stacktrace
+
+      - name: Build Debug APKs
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug :admin-app:assembleDebug --no-daemon --stacktrace
 
       - name: Collect APKs
         run: |
-          mkdir -p dist
-          find . -path "*/build/outputs/apk/*" -name "*.apk" -exec cp {} dist/ \;
-          ls -la dist
+          mkdir -p ../dist
+          find . -path "*/build/outputs/apk/*" -name "*.apk" -exec cp {} ../dist/ \;
+          ls -la ../dist
 
-      - name: Upload Debug APK
+      - name: Upload Debug APKs
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
