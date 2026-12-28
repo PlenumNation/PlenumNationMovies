@@ -88,14 +88,16 @@ exports.expirePremiumSubscriptions = onSchedule(
   async () => {
     const db = getFirestore();
     const now = Date.now();
-    const expired = await db.collection("subscriptions")
-      .where("status", "==", "active")
+    const candidates = await db.collection("subscriptions")
       .where("expiresAt", "<=", now)
       .get();
+    const expiredDocs = candidates.docs.filter(
+      (subscription) => subscription.get("status") === "active"
+    );
 
-    for (let offset = 0; offset < expired.docs.length; offset += 400) {
+    for (let offset = 0; offset < expiredDocs.length; offset += 400) {
       const batch = db.batch();
-      for (const subscription of expired.docs.slice(offset, offset + 400)) {
+      for (const subscription of expiredDocs.slice(offset, offset + 400)) {
         const uid = String(subscription.get("uid") || subscription.id);
         batch.update(subscription.ref, {
           status: "expired",
