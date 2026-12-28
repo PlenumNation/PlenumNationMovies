@@ -22,12 +22,13 @@ await getAuth().setCustomUserClaims('REPLACE_WITH_ADMIN_UID', { admin: true });
 - `paymentRequests/{id}`: `uid`, `amountNpr`, `plan` (`MONTHLY` or `YEARLY`), `gateway`, `status` (`pending`, `approved`, `rejected`). Admin approval atomically marks the request approved, writes `subscriptions/{uid}`, and updates the user's `isPremium`, `premiumPlan`, and `premiumExpiryMs` fields. This is manual review, not automated gateway verification.
 - `subscriptions/{uid}`: `uid`, `plan`, `status` (`active`), `amount`, `provider`, `paymentRequestId`, `startedAt`, `expiresAt`, `updatedAt`.
 - `announcements/{id}`: `title`, `body`, `active`, `createdAt`. The User App reads active announcements from Firestore.
+- `notifications/{id}`: `title`, `message`, `target`, `mediaId`, `isRead`, `createdAt`. The Admin app writes these documents; signed-in, non-blocked users can read them.
 
 ## Deploy rules
 From the repository root, install Firebase CLI, select the correct Firebase project, then run `firebase deploy --only firestore:rules,storage,database,functions`. Review the rules in `Koda-beta/firestore.rules`, `Koda-beta/storage.rules`, and `firebase/database.rules.json` against your final schema first. Test with Firebase Emulator before production deployment. Cloud Functions deployment requires the Firebase project to use the Blaze billing plan.
 
 ## External services not enabled by source code alone
-- FCM push delivery is implemented by `functions/index.js`: creating an active Firestore announcement broadcasts it to the `plenum_all` topic. The User App subscribes to that topic. Deploy the Cloud Function before expecting push delivery; foreground/background behavior still needs device testing.
+- FCM push delivery is implemented by `functions/index.js`: creating an active Firestore announcement or a Firestore notification broadcasts it to the `plenum_all` topic. The User App subscribes to that topic. Deploy the Cloud Functions before expecting push delivery; foreground/background behavior still needs device testing.
 - eSewa/Khalti live payment verification requires merchant credentials and server-side verification. Admin review can approve/reject recorded requests, but this is not a live payment gateway integration.
 - AdMob production placements require your real app/ad unit IDs. Use test ads until the account and app are approved.
 - The existing Koda User App remains the playback client. Reading and rendering this new Firestore catalogue inside its home/video/music screens is a separate integration task and must be tested before claiming the Admin catalogue appears in the User App.
