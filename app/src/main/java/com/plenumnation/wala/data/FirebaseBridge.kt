@@ -338,6 +338,8 @@ object FirebaseBridge {
     fun signOutFirebaseIfReady(context: Context) {
         if (!isFirebaseSdkReady(context)) return
         try {
+            FirebaseMessaging.getInstance().unsubscribeFromTopic("plenum_premium")
+            FirebaseMessaging.getInstance().unsubscribeFromTopic("plenum_free")
             FirebaseAuth.getInstance().signOut()
         } catch (_: Exception) {
         }
