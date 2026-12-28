@@ -4,7 +4,7 @@
 Both Android apps use the `plenumnationwala` Firebase project. The Admin Android application ID is `com.plenumnation.wala.admin`; the User app ID is `com.plenumnation.wala`.
 
 ## First admin account
-1. In Firebase Console, enable Authentication > Email/Password.
+1. In Firebase Console, enable Authentication > Email/Password and Anonymous sign-in. The Koda User App uses an anonymous Firebase identity for catalogue access and per-device block/premium status.
 2. Create the administrator account in Authentication. Do not allow public self-registration in the Admin app.
 3. Obtain the new account UID from Firebase Authentication.
 4. Assign the Firebase custom claim `admin: true` from a trusted environment using Firebase Admin SDK. Never put a service-account private key in either APK, GitHub, or a client app. Example Node.js (run only in a trusted Admin SDK environment):
@@ -31,4 +31,4 @@ From the repository root, install Firebase CLI, select the correct Firebase proj
 - FCM push delivery is implemented by `functions/index.js`: creating an active Firestore announcement broadcasts to `plenum_all`; Admin notifications route to `plenum_all`, `plenum_free`, or `plenum_premium` based on their target. The User App updates its audience topic after account/premium sync and removes segment subscriptions on sign-out. A daily scheduled function also expires overdue subscriptions and clears the user's premium entitlement. Deploy the Cloud Functions before expecting push delivery or automatic expiry; foreground/background behavior still needs device testing.
 - eSewa/Khalti live payment verification requires merchant credentials and server-side verification. Admin review can approve/reject recorded requests, but this is not a live payment gateway integration.
 - AdMob production placements require your real app/ad unit IDs. Use test ads until the account and app are approved.
-- The existing Koda User App remains the playback client. Reading and rendering this new Firestore catalogue inside its home/video/music screens is a separate integration task and must be tested before claiming the Admin catalogue appears in the User App.
+- The Koda User App now has a Plenum catalogue screen from its Home toolbar. It reads published Firestore media and announcements, plays Admin-uploaded audio through the existing Koda music service, plays direct video URLs in an in-app Media3 player, and opens managed YouTube links through the official YouTube app. Its anonymous Firebase user record is what Admin block/premium controls target. This needs real-device testing with Anonymous Auth enabled.
