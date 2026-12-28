@@ -319,10 +319,18 @@ object FirebaseBridge {
         ok || rtdbOk
     }
 
-    fun subscribeFcmIfReady(context: Context) {
+    fun subscribeFcmIfReady(context: Context, user: UserAccount? = null) {
         if (!isFirebaseSdkReady(context)) return
         try {
-            FirebaseMessaging.getInstance().subscribeToTopic("plenum_all")
+            val messaging = FirebaseMessaging.getInstance()
+            messaging.subscribeToTopic("plenum_all")
+            if (user?.isPremium == true) {
+                messaging.subscribeToTopic("plenum_premium")
+                messaging.unsubscribeFromTopic("plenum_free")
+            } else if (user != null) {
+                messaging.subscribeToTopic("plenum_free")
+                messaging.unsubscribeFromTopic("plenum_premium")
+            }
         } catch (_: Exception) {
         }
     }
