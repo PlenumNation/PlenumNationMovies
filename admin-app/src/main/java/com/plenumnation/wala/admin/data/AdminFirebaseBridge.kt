@@ -205,55 +205,49 @@ object AdminFirebaseBridge {
 
     suspend fun upsertMedia(context: Context, item: MediaItem, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("media")
-                            .document(item.id)
-                            .set(jsonToMap(item.toJson()))
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("media")
+                        .document(item.id).set(jsonToMap(item.toJson())).awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpPut("$rtdb/media/${item.id}.json", item.toJson().toString())
+            firestoreOk || httpPut("$rtdb/media/${item.id}.json", item.toJson().toString())
         }
 
     suspend fun deleteMedia(context: Context, mediaId: String, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("media")
-                            .document(mediaId)
-                            .delete()
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("media").document(mediaId).delete().awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpDelete("$rtdb/media/$mediaId.json")
+            firestoreOk || httpDelete("$rtdb/media/$mediaId.json")
         }
 
     suspend fun upsertUser(context: Context, user: UserAccount, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        val db = FirebaseFirestore.getInstance()
-                        db.collection("users").document(user.uid).set(jsonToMap(user.toJson()))
-                        db.collection("subscriptions").document(user.uid).set(
-                            mapOf(
-                                "uid" to user.uid,
-                                "plan" to user.premiumPlan.name,
-                                "status" to if (user.isPremium) "active" else "inactive",
-                                "expiresAt" to user.premiumExpiryMs,
-                                "updatedAt" to System.currentTimeMillis()
-                            )
+                    val db = FirebaseFirestore.getInstance()
+                    db.collection("users").document(user.uid).set(jsonToMap(user.toJson())).awaitResult()
+                    db.collection("subscriptions").document(user.uid).set(
+                        mapOf(
+                            "uid" to user.uid,
+                            "plan" to user.premiumPlan.name,
+                            "status" to if (user.isPremium) "active" else "inactive",
+                            "expiresAt" to user.premiumExpiryMs,
+                            "updatedAt" to System.currentTimeMillis()
                         )
-                    }
-                } catch (_: Exception) {
-                }
+                    ).awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
             val userOk = httpPut("$rtdb/users/${user.uid}.json", user.toJson().toString())
@@ -264,70 +258,63 @@ object AdminFirebaseBridge {
                 put("expiresAt", user.premiumExpiryMs)
                 put("updatedAt", System.currentTimeMillis())
             }
-            httpPut("$rtdb/subscriptions/${user.uid}.json", subPayload.toString())
-            userOk
+            val subscriptionOk = httpPut("$rtdb/subscriptions/${user.uid}.json", subPayload.toString())
+            firestoreOk || (userOk && subscriptionOk)
         }
 
     suspend fun upsertPaymentRequest(context: Context, request: PaymentRequest, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("paymentRequests")
-                            .document(request.id)
-                            .set(jsonToMap(request.toJson()))
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("paymentRequests")
+                        .document(request.id).set(jsonToMap(request.toJson())).awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpPut("$rtdb/paymentRequests/${request.id}.json", request.toJson().toString())
+            firestoreOk || httpPut("$rtdb/paymentRequests/${request.id}.json", request.toJson().toString())
         }
 
     suspend fun pushNotification(context: Context, notification: AppNotification, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("notifications")
-                            .document(notification.id)
-                            .set(jsonToMap(notification.toJson()))
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("notifications")
+                        .document(notification.id).set(jsonToMap(notification.toJson())).awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpPut("$rtdb/notifications/${notification.id}.json", notification.toJson().toString())
+            firestoreOk || httpPut("$rtdb/notifications/${notification.id}.json", notification.toJson().toString())
         }
 
     suspend fun deleteNotification(context: Context, id: String, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("notifications").document(id).delete()
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("notifications").document(id).delete().awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpDelete("$rtdb/notifications/$id.json")
+            firestoreOk || httpDelete("$rtdb/notifications/$id.json")
         }
 
     suspend fun savePlatformConfig(context: Context, config: PlatformConfig, customRtdbUrl: String): Boolean =
         withContext(Dispatchers.IO) {
-            if (isFirebaseSdkReady(context)) {
+            var firestoreOk = false
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
                 try {
-                    if (FirebaseAuth.getInstance().currentUser != null) {
-                        FirebaseFirestore.getInstance().collection("appConfig")
-                            .document("main")
-                            .set(jsonToMap(config.toJson()))
-                    }
-                } catch (_: Exception) {
-                }
+                    FirebaseFirestore.getInstance().collection("appConfig")
+                        .document("main").set(jsonToMap(config.toJson())).awaitResult()
+                    firestoreOk = true
+                } catch (_: Exception) { }
             }
             val rtdb = resolveRtdbUrl(customRtdbUrl)
-            httpPut("$rtdb/appConfig/main.json", config.toJson().toString())
+            firestoreOk || httpPut("$rtdb/appConfig/main.json", config.toJson().toString())
         }
 
     fun signOutFirebaseIfReady(context: Context) {
@@ -337,6 +324,19 @@ object AdminFirebaseBridge {
         } catch (_: Exception) {
         }
     }
+
+    private suspend fun <T> Task<T>.awaitResult(): T =
+        suspendCancellableCoroutine { cont ->
+            addOnSuccessListener { result ->
+                if (cont.isActive) cont.resume(result)
+            }
+            addOnFailureListener { error ->
+                if (cont.isActive) cont.resumeWithException(error)
+            }
+            addOnCanceledListener {
+                if (cont.isActive) cont.cancel()
+            }
+        }
 
     private fun jsonToMap(json: JSONObject): Map<String, Any> {
         val map = mutableMapOf<String, Any>()
