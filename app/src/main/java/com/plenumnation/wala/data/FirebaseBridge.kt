@@ -196,6 +196,16 @@ object FirebaseBridge {
             notifList = parseNotificationMapOrArray(rtdbNotifRaw)
             anySuccess = true
         }
+        if (isFirebaseSdkReady(context)) {
+            val announcements = fetchFirestoreAnnouncements()
+            if (announcements != null) {
+                notifList = (notifList.orEmpty() + announcements)
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.createdAt }
+                anySuccess = true
+                notes += "Firestore announcements synced (${announcements.size})"
+            }
+        }
 
         val rtdbConfigRaw = httpGet("$rtdbBase/appConfig/main.json")
         if (rtdbConfigRaw != null && rtdbConfigRaw != "null") {
@@ -344,6 +354,31 @@ object FirebaseBridge {
                     .addOnFailureListener {
                         cont.resume(null)
                     }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestoreAnnouncements(): List<AppNotification>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("announcements")
+                    .whereEqualTo("active", true)
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            AppNotification(
+                                id = doc.id,
+                                title = doc.getString("title") ?: "Plenum Nation",
+                                message = doc.getString("body") ?: doc.getString("message") ?: "",
+                                createdAt = doc.getLong("createdAt") ?: 0L
+                            )
+                        }.filter { it.message.isNotBlank() }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
             } catch (_: Exception) {
                 cont.resume(null)
             }
