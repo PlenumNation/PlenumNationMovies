@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             MaterialTheme(colorScheme = PlenumAdminDarkScheme) {
-                AdminHome()
+                AdminRoot()
             }
         }
     }
