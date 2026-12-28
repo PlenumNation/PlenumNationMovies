@@ -37,3 +37,31 @@ exports.broadcastAnnouncement = onDocumentCreated(
     });
   }
 );
+
+/**
+ * Broadcasts notifications published from the standalone Admin dashboard.
+ */
+exports.broadcastAdminNotification = onDocumentCreated(
+  {
+    document: "notifications/{notificationId}",
+    region: "asia-southeast1",
+  },
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+
+    const notification = snapshot.data() || {};
+    const title = String(notification.title || "Plenum Nation").trim();
+    const body = String(notification.message || "").trim();
+    if (!body) return;
+
+    await getMessaging().send({
+      topic: "plenum_all",
+      notification: { title, body },
+      data: {
+        type: "admin_notification",
+        notificationId: String(event.params.notificationId),
+      },
+    });
+  }
+);
