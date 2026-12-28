@@ -217,7 +217,11 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val amountNpr = p.getLong("amountNpr") ?: p.getLong("amount") ?: p.getDouble("amountNpr")?.toLong() ?: 0L
                                 Text("Rs. $amountNpr • ${p.getString("gateway") ?: p.getString("provider") ?: "Manual"}", color = AdminTextPrimary, fontWeight = FontWeight.Bold)
+                                Text("Plan: ${p.getString("plan") ?: "—"} • Ref: ${p.getString("transactionRef") ?: "—"}", color = AdminTextSecondary)
                                 Text("UID: ${p.getString("uid") ?: "—"}", color = AdminTextMuted)
+                                p.getString("proofNote")?.takeIf { it.isNotBlank() }?.let {
+                                    Text("Proof: $it", color = AdminTextMuted, maxLines = 3)
+                                }
                                 Text("Status: ${p.getString("status") ?: "unknown"}", color = AdminTextSecondary)
                                 if (p.getString("status") == "pending") Row {
                                     TextButton(onClick = {
@@ -229,7 +233,8 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                                     }) { Text("Approve") }
                                     TextButton(onClick = {
                                         p.reference.update(
-                                            mapOf("status" to "rejected", "reviewedAt" to System.currentTimeMillis(),
+                                            mapOf("status" to "rejected", "rejectionReason" to "Rejected by administrator",
+                                                "reviewedAt" to System.currentTimeMillis(),
                                                 "reviewedBy" to (auth.currentUser?.uid ?: "admin"))
                                         ).addOnFailureListener { error = it.localizedMessage }
                                     }) { Text("Reject") }
