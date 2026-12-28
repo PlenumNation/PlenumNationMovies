@@ -152,11 +152,17 @@ internal fun MediaItem.toQueueSong(): Song? {
     if (mediaId.isEmpty()) return null
     val metadata = mediaMetadata
     val extras = metadata.extras
-    val localUri = localConfiguration?.uri?.takeIf { it.scheme == "content" || it.scheme == "file" }
+    val deviceUri = localConfiguration?.uri?.takeIf { it.scheme == "content" || it.scheme == "file" }
     val source = extras?.getString(MusicService.EXTRA_SONG_SOURCE)
         ?.let { name -> SongSource.entries.firstOrNull { it.name == name } }
-        ?: if (localUri != null) SongSource.LOCAL else SongSource.YOUTUBE
+        ?: if (deviceUri != null) SongSource.LOCAL else SongSource.YOUTUBE
     val isLocal = source == SongSource.LOCAL
+    // Admin-published audio uses a direct HTTPS stream but keeps LOCAL source
+    // semantics so the service plays the URI directly instead of resolving a
+    // YouTube placeholder. Preserve that URL when the service rebuilds a queue.
+    val localUri = localConfiguration?.uri?.takeIf {
+        isLocal && (it.scheme == "content" || it.scheme == "file" || it.scheme == "http" || it.scheme == "https")
+    }
     return Song(
         id = mediaId,
         title = metadata.title?.toString() ?: "Unknown",
