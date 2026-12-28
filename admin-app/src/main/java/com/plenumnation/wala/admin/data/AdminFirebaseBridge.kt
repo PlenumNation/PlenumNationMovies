@@ -3,7 +3,9 @@ package com.plenumnation.wala.admin.data
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.android.gms.tasks.Task
 import com.plenumnation.wala.admin.BuildConfig
 import com.plenumnation.wala.admin.model.AdminSession
 import com.plenumnation.wala.admin.model.AppNotification
@@ -22,6 +24,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class AdminBackendSnapshot(
     val media: List<MediaItem>?,
@@ -108,62 +111,96 @@ object AdminFirebaseBridge {
 
     suspend fun syncSnapshot(context: Context, customRtdbUrl: String): AdminBackendSnapshot =
         withContext(Dispatchers.IO) {
+            if (isFirebaseSdkReady(context) && FirebaseAuth.getInstance().currentUser != null) {
+                val mediaDocs = fetchCollection("media")
+                val userDocs = fetchCollection("users")
+                val paymentDocs = fetchCollection("paymentRequests")
+                val notificationDocs = fetchCollection("notifications")
+                val configDoc = fetchDocument("appConfig", "main")
+
+                val media = mediaDocs?.map { doc ->
+                    MediaItem.fromJson(JSONObject(doc.data ?: emptyMap<String, Any>()), doc.id)
+                }
+                val users = userDocs?.map { doc ->
+                    UserAccount.fromJson(JSONObject(doc.data ?: emptyMap<String, Any>()), doc.id)
+                }
+                val payments = paymentDocs?.map { doc ->
+                    PaymentRequest.fromJson(JSONObject(doc.data ?: emptyMap<String, Any>()), doc.id)
+                }
+                val notifications = notificationDocs?.map { doc ->
+                    AppNotification.fromJson(JSONObject(doc.data ?: emptyMap<String, Any>()), doc.id)
+                }
+                val config = configDoc?.takeIf { it.exists() }?.data?.let {
+                    try { PlatformConfig.fromJson(JSONObject(it)) } catch (_: Exception) { null }
+                }
+                val connected = mediaDocs != null || userDocs != null || paymentDocs != null ||
+                    notificationDocs != null || configDoc != null
+                return@withContext AdminBackendSnapshot(
+                    media = media,
+                    users = users,
+                    paymentRequests = payments,
+                    notifications = notifications,
+                    config = config,
+                    connected = connected,
+                    note = if (connected) "Synced with Firebase (${BuildConfig.FIREBASE_PROJECT_ID})"
+                        else "Firebase is connected but data could not be read."
+                )
+            }
+
             val rtdb = resolveRtdbUrl(customRtdbUrl)
             var connected = false
-
             val mediaRaw = httpGet("$rtdb/media.json")
             val media = if (mediaRaw != null && mediaRaw != "null") {
                 connected = true
                 parseObjectMap(mediaRaw) { json, key -> MediaItem.fromJson(json, key) }
-            } else {
-                null
-            }
-
+            } else null
             val usersRaw = httpGet("$rtdb/users.json")
             val users = if (usersRaw != null && usersRaw != "null") {
                 connected = true
                 parseObjectMap(usersRaw) { json, key -> UserAccount.fromJson(json, key) }
-            } else {
-                null
-            }
-
+            } else null
             val payRaw = httpGet("$rtdb/paymentRequests.json")
             val payments = if (payRaw != null && payRaw != "null") {
                 connected = true
                 parseObjectMap(payRaw) { json, key -> PaymentRequest.fromJson(json, key) }
-            } else {
-                null
-            }
-
+            } else null
             val notifRaw = httpGet("$rtdb/notifications.json")
             val notifs = if (notifRaw != null && notifRaw != "null") {
                 connected = true
                 parseObjectMap(notifRaw) { json, key -> AppNotification.fromJson(json, key) }
-            } else {
-                null
-            }
-
+            } else null
             val cfgRaw = httpGet("$rtdb/appConfig/main.json")
             val cfg = if (cfgRaw != null && cfgRaw != "null") {
                 connected = true
-                try {
-                    PlatformConfig.fromJson(JSONObject(cfgRaw))
-                } catch (_: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
-
+                try { PlatformConfig.fromJson(JSONObject(cfgRaw)) } catch (_: Exception) { null }
+            } else null
             AdminBackendSnapshot(
-                media = media,
-                users = users,
-                paymentRequests = payments,
-                notifications = notifs,
-                config = cfg,
-                connected = connected,
-                note = if (connected) "Synced with Firebase (${BuildConfig.FIREBASE_PROJECT_ID})" else "Offline admin workspace active"
+                media = media, users = users, paymentRequests = payments,
+                notifications = notifs, config = cfg, connected = connected,
+                note = if (connected) "Synced with Firebase RTDB" else "Offline admin workspace active"
             )
+        }
+
+    private suspend fun fetchCollection(name: String): List<DocumentSnapshot>? =
+        suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance().collection(name).get()
+                    .addOnSuccessListener { if (cont.isActive) cont.resume(it.documents) }
+                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+            } catch (_: Exception) {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+
+    private suspend fun fetchDocument(collection: String, id: String): DocumentSnapshot? =
+        suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance().collection(collection).document(id).get()
+                    .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
+                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+            } catch (_: Exception) {
+                if (cont.isActive) cont.resume(null)
+            }
         }
 
     suspend fun upsertMedia(context: Context, item: MediaItem, customRtdbUrl: String): Boolean =
