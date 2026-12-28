@@ -312,7 +312,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         "createdAt" to now,
                         "updatedAt" to now
                     )
-                    if (uploadedPath != null) doc["storagePath"] = uploadedPath
+                    uploadedPath?.let { doc["storagePath"] = it }
                     val currentId = editingId
                     if (currentId != null) {
                         val oldPath = items.firstOrNull { it.id == currentId }?.getString("storagePath")
