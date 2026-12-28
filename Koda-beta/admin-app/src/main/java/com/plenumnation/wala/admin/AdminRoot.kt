@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.firebase.auth.FirebaseAuth
@@ -18,6 +19,15 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.storage.FirebaseStorage
 import java.util.UUID
+
+private val AdminBackground = Color(0xFF0A0B1E)
+private val AdminSurface = Color(0xFF14162C)
+private val AdminSurfaceElevated = Color(0xFF1B1E3B)
+private val AdminAccentPurple = Color(0xFF8B5CF6)
+private val AdminAccentRed = Color(0xFFEF4444)
+private val AdminTextPrimary = Color(0xFFF8FAFC)
+private val AdminTextSecondary = Color(0xFFA5B4FC)
+private val AdminTextMuted = Color(0xFF94A3B8)
 
 private val auth by lazy { FirebaseAuth.getInstance() }
 private val db by lazy { FirebaseFirestore.getInstance() }
@@ -143,7 +153,7 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
         },
         bottomBar = {
             NavigationBar(containerColor = AdminSurface) {
-                listOf(AdminTab.OVERVIEW, AdminTab.MUSIC, AdminTab.VIDEOS, AdminTab.USERS, AdminTab.PAYMENTS, AdminTab.NOTICES, AdminTab.SETTINGS).forEach { item ->
+                listOf(AdminTab.OVERVIEW, AdminTab.MUSIC, AdminTab.VIDEOS, AdminTab.YOUTUBE, AdminTab.USERS, AdminTab.PAYMENTS, AdminTab.NOTICES, AdminTab.SETTINGS).forEach { item ->
                     NavigationBarItem(
                         selected = tab == item, onClick = { tab = item },
                         icon = { Text(item.label.take(1)) }, label = { Text(item.label, maxLines = 1) }
