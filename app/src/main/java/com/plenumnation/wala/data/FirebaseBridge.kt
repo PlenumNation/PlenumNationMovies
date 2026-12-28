@@ -299,16 +299,11 @@ object FirebaseBridge {
                         .document(account.uid)
                         .set(
                             mapOf(
-                                "uid" to account.uid,
                                 "displayName" to account.displayName,
-                                "email" to account.email,
                                 "photoUrl" to account.photoUrl,
-                                "isBlocked" to account.isBlocked,
-                                "isPremium" to account.isPremium,
-                                "premiumPlan" to account.premiumPlan.name,
-                                "role" to account.role,
                                 "updatedAt" to account.updatedAt
-                            )
+                            ),
+                            com.google.firebase.firestore.SetOptions.merge()
                         )
                     ok = true
                 }
