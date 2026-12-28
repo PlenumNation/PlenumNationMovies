@@ -5,7 +5,7 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && request.auth.token.admin == true; }
 
     match /media/{mediaId} {
-      allow read: if resource.data.status == 'published';
+      allow read: if isAdmin() || resource.data.status == 'published';
       allow create, update, delete: if isAdmin();
     }
     match /users/{uid} {
@@ -24,6 +24,10 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow update, delete: if isAdmin();
+    }
+    match /announcements/{announcementId} {
+      allow read: if resource.data.active == true || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
     match /appConfig/{docId} {
       allow read: if true;
