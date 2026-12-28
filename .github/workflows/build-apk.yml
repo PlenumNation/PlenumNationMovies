@@ -35,21 +35,10 @@ jobs:
           GS_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
           if [ -n "$GS_B64" ]; then
-            mkdir -p app
             echo "$GS_B64" | base64 --decode > app/google-services.json
           fi
 
-      - name: Build Debug APK
-        run: |
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          else
-            gradle assembleDebug --no-daemon --stacktrace
-          fi
-
-      - name: Build original Koda User and Admin apps
-        working-directory: Koda-beta
+      - name: Build the single User APK and single Admin APK
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleDebug :admin-app:assembleDebug --no-daemon --stacktrace
@@ -57,15 +46,17 @@ jobs:
       - name: Validate Firebase Functions syntax
         run: node --check functions/index.js
 
-      - name: Collect APKs
+      - name: Collect exactly two APKs
         run: |
           mkdir -p dist
-          find . -path "*/build/outputs/apk/*" -name "*.apk" -exec cp {} dist/ \;
-          ls -la dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Plenum-Nation-User.apk
+          cp admin-app/build/outputs/apk/debug/admin-app-debug.apk dist/Plenum-Nation-Admin.apk
+          test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 2
+          ls -lh dist
 
-      - name: Upload Debug APK
+      - name: Upload User and Admin APKs
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
+          name: plenum-nation-user-admin-apks
           path: dist/*.apk
           if-no-files-found: error
