@@ -65,7 +65,6 @@ import com.ivor.ivormusic.data.VideoItem
 import com.ivor.ivormusic.ui.friends.friendsPages
 import com.ivor.ivormusic.ui.home.HomeScreen
 import com.ivor.ivormusic.ui.home.HomeViewModel
-import com.ivor.ivormusic.ui.plenum.PlenumCatalogScreen
 import com.ivor.ivormusic.ui.player.PlayerViewModel
 import kotlinx.coroutines.flow.collectLatest
 import com.ivor.ivormusic.ui.theme.IvorMusicTheme
@@ -1659,7 +1658,6 @@ fun MusicApp(
                     onNavigateToStats = { navController.navigate("stats") },
                     onNavigateToSubscriptions = { navController.navigate("subscriptions") },
                     onNavigateToUpdate = { navController.navigate("update") },
-                    onNavigateToPlenumCatalog = { navController.navigate("plenum_catalog") },
                     onNavigateToVideoPlayer = { video ->
                         videoPlayerViewModel.playVideo(video)
                     },
@@ -1696,13 +1694,6 @@ fun MusicApp(
                     hasExpandedVideoPlayer = overlayVideo != null && isVideoOverlayExpanded,
                     spotlightHome = spotlightHome,
                     nonExpressiveNavigationBar = nonExpressiveNavigationBar
-                )
-            }
-            composable("plenum_catalog") {
-                PlenumCatalogScreen(
-                    onBack = { navController.popBackStack() },
-                    playerViewModel = playerViewModel,
-                    onPlaySong = { playerViewModel.playSong(it) }
                 )
             }
             composable(
