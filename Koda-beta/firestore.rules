@@ -3,14 +3,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isBlocked() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBlocked == true;
+    }
 
     match /media/{mediaId} {
-      allow read: if resource.data.status == 'published';
+      allow read: if isAdmin() || (resource.data.status == 'published' && !isBlocked());
       allow create, update, delete: if isAdmin();
     }
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if signedIn() && request.auth.uid == uid;
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','photoUrl','updatedAt']));
       allow delete: if isAdmin();
@@ -20,10 +25,19 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /paymentRequests/{requestId} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending';
+      allow create: if isAdmin() || (signedIn() && !isBlocked()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending');
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow update, delete: if isAdmin();
+    }
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (signedIn() && !isBlocked());
+      allow create, update, delete: if isAdmin();
+    }
+    match /announcements/{announcementId} {
+      allow read: if isAdmin() || (resource.data.active == true && !isBlocked());
+      allow create, update, delete: if isAdmin();
     }
     match /appConfig/{docId} {
       allow read: if true;

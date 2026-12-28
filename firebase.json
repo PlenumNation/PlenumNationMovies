@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "Koda-beta/firestore.rules"
+  },
+  "storage": {
+    "rules": "Koda-beta/storage.rules"
+  },
+  "database": {
+    "rules": "firebase/database.rules.json"
+  },
+  "functions": {
+    "source": "functions"
+  }
+}

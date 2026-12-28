@@ -196,6 +196,17 @@ object FirebaseBridge {
             notifList = parseNotificationMapOrArray(rtdbNotifRaw)
             anySuccess = true
         }
+        if (isFirebaseSdkReady(context)) {
+            val announcements = fetchFirestoreAnnouncements()
+            val adminNotifications = fetchFirestoreNotifications()
+            if (announcements != null || adminNotifications != null) {
+                notifList = (notifList.orEmpty() + announcements.orEmpty() + adminNotifications.orEmpty())
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.createdAt }
+                anySuccess = true
+                notes += "Firestore notifications synced (${announcements.orEmpty().size + adminNotifications.orEmpty().size})"
+            }
+        }
 
         val rtdbConfigRaw = httpGet("$rtdbBase/appConfig/main.json")
         if (rtdbConfigRaw != null && rtdbConfigRaw != "null") {
@@ -217,9 +228,12 @@ object FirebaseBridge {
                     }
                 }
             }
+            paymentList = fetchFirestorePayments(uid)
+            if (paymentList != null) anySuccess = true
             val rtdbPayRaw = httpGet("$rtdbBase/paymentRequests.json")
             if (rtdbPayRaw != null && rtdbPayRaw != "null") {
-                paymentList = parsePaymentRequests(rtdbPayRaw).filter { it.uid == uid }
+                val rtdbPayments = parsePaymentRequests(rtdbPayRaw).filter { it.uid == uid }
+                paymentList = (paymentList.orEmpty() + rtdbPayments).distinctBy { it.id }
                 anySuccess = true
             }
         }
@@ -289,16 +303,11 @@ object FirebaseBridge {
                         .document(account.uid)
                         .set(
                             mapOf(
-                                "uid" to account.uid,
                                 "displayName" to account.displayName,
-                                "email" to account.email,
                                 "photoUrl" to account.photoUrl,
-                                "isBlocked" to account.isBlocked,
-                                "isPremium" to account.isPremium,
-                                "premiumPlan" to account.premiumPlan.name,
-                                "role" to account.role,
                                 "updatedAt" to account.updatedAt
-                            )
+                            ),
+                            com.google.firebase.firestore.SetOptions.merge()
                         )
                     ok = true
                 }
@@ -310,10 +319,18 @@ object FirebaseBridge {
         ok || rtdbOk
     }
 
-    fun subscribeFcmIfReady(context: Context) {
+    fun subscribeFcmIfReady(context: Context, user: UserAccount? = null) {
         if (!isFirebaseSdkReady(context)) return
         try {
-            FirebaseMessaging.getInstance().subscribeToTopic("plenum_all")
+            val messaging = FirebaseMessaging.getInstance()
+            messaging.subscribeToTopic("plenum_all")
+            if (user?.isPremium == true) {
+                messaging.subscribeToTopic("plenum_premium")
+                messaging.unsubscribeFromTopic("plenum_free")
+            } else if (user != null) {
+                messaging.subscribeToTopic("plenum_free")
+                messaging.unsubscribeFromTopic("plenum_premium")
+            }
         } catch (_: Exception) {
         }
     }
@@ -321,6 +338,8 @@ object FirebaseBridge {
     fun signOutFirebaseIfReady(context: Context) {
         if (!isFirebaseSdkReady(context)) return
         try {
+            FirebaseMessaging.getInstance().unsubscribeFromTopic("plenum_premium")
+            FirebaseMessaging.getInstance().unsubscribeFromTopic("plenum_free")
             FirebaseAuth.getInstance().signOut()
         } catch (_: Exception) {
         }
@@ -344,6 +363,76 @@ object FirebaseBridge {
                     .addOnFailureListener {
                         cont.resume(null)
                     }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestoreAnnouncements(): List<AppNotification>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("announcements")
+                    .whereEqualTo("active", true)
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            AppNotification(
+                                id = doc.id,
+                                title = doc.getString("title") ?: "Plenum Nation",
+                                message = doc.getString("body") ?: doc.getString("message") ?: "",
+                                createdAt = doc.getLong("createdAt") ?: 0L
+                            )
+                        }.filter { it.message.isNotBlank() }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestorePayments(uid: String): List<PaymentRequest>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("paymentRequests")
+                    .whereEqualTo("uid", uid)
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            PaymentRequest.fromJson(
+                                JSONObject(doc.data ?: emptyMap<String, Any>()),
+                                doc.id
+                            )
+                        }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestoreNotifications(): List<AppNotification>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("notifications")
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            AppNotification.fromJson(
+                                JSONObject(doc.data ?: emptyMap<String, Any>()),
+                                doc.id
+                            )
+                        }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
             } catch (_: Exception) {
                 cont.resume(null)
             }

@@ -3282,7 +3282,7 @@ fun TopBarSection(
                 .padding(
                     start = 56.dp,
                     // One 44dp button and its gap for each button drawn.
-                    end = 56.dp * (1 + (if (showModeToggle) 1 else 0) +
+                    end = 56.dp * (2 + (if (showModeToggle) 1 else 0) +
                         (if (showDownloads) 1 else 0))
                 )
         )
