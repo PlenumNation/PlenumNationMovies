@@ -247,6 +247,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var editingId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri = it }
 
@@ -275,9 +276,28 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         "updatedAt" to System.currentTimeMillis()
                     )
                     if (uploadedPath != null) doc["storagePath"] = uploadedPath
-                    db.collection("media").add(doc)
-                        .addOnSuccessListener { busy = false; title = ""; subtitle = ""; url = ""; description = ""; selectedUri = null; message = "Saved to live catalogue." }
-                        .addOnFailureListener { busy = false; message = it.localizedMessage }
+                    val currentId = editingId
+                    if (currentId != null) {
+                        val oldPath = items.firstOrNull { it.id == currentId }?.getString("storagePath")
+                        db.collection("media").document(currentId).update(doc)
+                            .addOnSuccessListener {
+                                if (!uploadedPath.isNullOrBlank() && !oldPath.isNullOrBlank() && oldPath != uploadedPath) {
+                                    storage.reference.child(oldPath).delete()
+                                }
+                                busy = false
+                                title = ""; subtitle = ""; url = ""; description = ""
+                                selectedUri = null; editingId = null
+                                message = "Media updated."
+                            }
+                            .addOnFailureListener { busy = false; message = it.localizedMessage }
+                    } else {
+                        db.collection("media").add(doc)
+                            .addOnSuccessListener {
+                                busy = false; title = ""; subtitle = ""; url = ""; description = ""
+                                selectedUri = null; message = "Saved to live catalogue."
+                            }
+                            .addOnFailureListener { busy = false; message = it.localizedMessage }
+                    }
                 }
                 val uri = selectedUri
                 if (uri != null) {
@@ -291,10 +311,29 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         .addOnFailureListener { busy = false; message = it.localizedMessage }
                 } else save(url.trim())
             }
-        ) { Text(if (busy) "Saving…" else "Publish") }
+        ) { Text(if (busy) "Saving…" else if (editingId != null) "Update media" else "Publish") }
+        if (editingId != null) {
+            TextButton(onClick = {
+                editingId = null; title = ""; subtitle = ""; url = ""; description = ""; selectedUri = null
+            }) { Text("Cancel edit") }
+        }
         if (message != null) Text(message!!, color = AdminTextSecondary)
         Text("Catalogue", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium)
-        items.forEach { doc -> MediaRow(doc, onDelete = { deleteMediaDocument(doc) }) }
+        items.forEach { doc ->
+            MediaRow(
+                doc,
+                onDelete = { deleteMediaDocument(doc) },
+                onEdit = {
+                    editingId = doc.id
+                    title = doc.getString("title") ?: ""
+                    subtitle = doc.getString("subtitle") ?: ""
+                    url = doc.getString("url") ?: ""
+                    description = doc.getString("description") ?: ""
+                    selectedUri = null
+                    message = "Editing selected item."
+                }
+            )
+        }
     }
 }
 
@@ -314,13 +353,14 @@ private fun deleteMediaDocument(doc: DocumentSnapshot) {
 }
 
 @Composable
-private fun MediaRow(doc: DocumentSnapshot, onDelete: () -> Unit) {
+private fun MediaRow(doc: DocumentSnapshot, onDelete: () -> Unit, onEdit: () -> Unit = {}) {
     Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text(doc.getString("title") ?: "(untitled)", color = AdminTextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(doc.getString("type") ?: "", color = AdminTextMuted, style = MaterialTheme.typography.labelSmall)
             }
+            TextButton(onClick = onEdit) { Text("Edit") }
             TextButton(onClick = onDelete) { Text("Delete", color = AdminAccentRed) }
         }
     }
