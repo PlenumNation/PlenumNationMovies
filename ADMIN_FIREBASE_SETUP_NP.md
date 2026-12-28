@@ -1,0 +1,32 @@
+# Plenum Nation Admin setup (Firebase)
+
+## Firebase project
+Both Android apps use the `plenumnationwala` Firebase project. The Admin Android application ID is `com.plenumnation.wala.admin`; the User app ID is `com.plenumnation.wala`.
+
+## First admin account
+1. In Firebase Console, enable Authentication > Email/Password.
+2. Create the administrator account in Authentication. Do not allow public self-registration in the Admin app.
+3. Obtain the new account UID from Firebase Authentication.
+4. Assign the Firebase custom claim `admin: true` from a trusted environment using Firebase Admin SDK. Never put a service-account private key in either APK, GitHub, or a client app. Example Node.js (run only in a trusted Admin SDK environment):
+
+```js
+const { getAuth } = require('firebase-admin/auth');
+await getAuth().setCustomUserClaims('REPLACE_WITH_ADMIN_UID', { admin: true });
+```
+
+5. Sign in with that email/password in the Admin app. The app refreshes the ID token and refuses access unless the `admin` claim is true.
+
+## Data collections
+- `media/{id}`: `title`, `subtitle`, `description`, `url`, `type` (`music`, `video`, `youtube`), `status` (`published`), `updatedAt`.
+- `users/{uid}`: `displayName`, `email`, `blocked`, `updatedAt`.
+- `paymentRequests/{id}`: `uid`, `amount`, `provider`, `status` (`pending`, `approved`, `rejected`).
+- `announcements/{id}`: `title`, `body`, `active`, `createdAt`.
+
+## Deploy rules
+From the repository root, install Firebase CLI, select the correct Firebase project, then run `firebase deploy --only firestore:rules,storage,database`. Review the rules in `Koda-beta/firestore.rules`, `Koda-beta/storage.rules`, and `firebase/database.rules.json` against your final schema first. Test with Firebase Emulator before production deployment.
+
+## External services not enabled by source code alone
+- FCM push delivery needs a trusted Cloud Function or server-side sender. The Admin UI currently publishes announcements to Firestore; it does not expose an FCM server key in the app.
+- eSewa/Khalti live payment verification requires merchant credentials and server-side verification. Admin review can approve/reject recorded requests, but this is not a live payment gateway integration.
+- AdMob production placements require your real app/ad unit IDs. Use test ads until the account and app are approved.
+- The existing Koda User App remains the playback client. Reading and rendering this new Firestore catalogue inside its home/video/music screens is a separate integration task and must be tested before claiming the Admin catalogue appears in the User App.
