@@ -1,0 +1,3 @@
+-keep class com.plenumnation.wala.admin.** { *; }
+-keepattributes *Annotation*
+-dontwarn com.google.firebase.**

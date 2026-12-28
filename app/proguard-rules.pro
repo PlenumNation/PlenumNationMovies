@@ -1,0 +1,4 @@
+-keep class com.plenumnation.wala.** { *; }
+-keepattributes *Annotation*
+-dontwarn com.google.firebase.**
+-dontwarn androidx.media3.**

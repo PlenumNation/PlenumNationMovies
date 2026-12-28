@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "media": {
+      ".read": true,
+      ".write": "auth != null && auth.token.admin === true"
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && (auth.token.admin === true || (auth.uid === $uid && !newData.child('isBlocked').exists()))"
+      },
+      ".read": "auth != null && auth.token.admin === true"
+    },
+    "subscriptions": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && auth.token.admin === true"
+      }
+    },
+    "paymentRequests": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$requestId": {
+        ".read": "auth != null && (data.child('uid').val() === auth.uid || auth.token.admin === true)",
+        ".write": "auth != null && (auth.token.admin === true || (newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))"
+      }
+    },
+    "notifications": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.admin === true"
+    },
+    "appConfig": {
+      ".read": true,
+      ".write": "auth != null && auth.token.admin === true"
+    }
+  }
+}

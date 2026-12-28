@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Plenum Nation</string>
+    <string name="fcm_channel_id">plenum_notifications</string>
+    <string name="fcm_channel_name">Plenum Nation Updates</string>
+</resources>
