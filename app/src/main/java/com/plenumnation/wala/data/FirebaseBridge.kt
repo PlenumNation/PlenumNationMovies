@@ -228,9 +228,12 @@ object FirebaseBridge {
                     }
                 }
             }
+            paymentList = fetchFirestorePayments(uid)
+            if (paymentList != null) anySuccess = true
             val rtdbPayRaw = httpGet("$rtdbBase/paymentRequests.json")
             if (rtdbPayRaw != null && rtdbPayRaw != "null") {
-                paymentList = parsePaymentRequests(rtdbPayRaw).filter { it.uid == uid }
+                val rtdbPayments = parsePaymentRequests(rtdbPayRaw).filter { it.uid == uid }
+                paymentList = (paymentList.orEmpty() + rtdbPayments).distinctBy { it.id }
                 anySuccess = true
             }
         }
@@ -372,6 +375,29 @@ object FirebaseBridge {
                                 createdAt = doc.getLong("createdAt") ?: 0L
                             )
                         }.filter { it.message.isNotBlank() }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestorePayments(uid: String): List<PaymentRequest>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("paymentRequests")
+                    .whereEqualTo("uid", uid)
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            PaymentRequest.fromJson(
+                                JSONObject(doc.data ?: emptyMap<String, Any>()),
+                                doc.id
+                            )
+                        }
                         cont.resume(items)
                     }
                     .addOnFailureListener { cont.resume(null) }
