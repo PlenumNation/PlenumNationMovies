@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "673114648602",
+    "firebase_url": "https://plenumnationwala-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "plenumnationwala",
+    "storage_bucket": "plenumnationwala.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:673114648602:android:330b34def0a2bcdc1e21a3",
+        "android_client_info": {
+          "package_name": "com.plenumnation.wala"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "673114648602-kc3l3477tr89hc4ol11um9r15hd32g3b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.plenumnation.wala",
+            "certificate_hash": "61ed377e85d386a8dfee6b864bd85b0bfaa5af81"
+          }
+        },
+        {
+          "client_id": "673114648602-fe88t20udp6lc1bbt12amr02s4hkvt47.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaxEawSRCG26uNnrRSUsnwaIuVmrOAFPs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "673114648602-fe88t20udp6lc1bbt12amr02s4hkvt47.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
