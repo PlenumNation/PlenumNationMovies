@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.plenumnation.wala.admin"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.plenumnation.wala.admin"
         minSdk = 26
