@@ -127,6 +127,11 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
     var payments by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    val approvedRevenue = remember(payments) {
+        payments.filter { it.getString("status") == "approved" }.sumOf {
+            it.getLong("amountNpr") ?: it.getLong("amount") ?: 0L
+        }
+    }
 
     DisposableEffect(refresh) {
         val regs = mutableListOf<ListenerRegistration>()
@@ -174,8 +179,9 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                     item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AdminMetric("Users", users.size.toString(), Modifier.weight(1f))
                         AdminMetric("Media", media.size.toString(), Modifier.weight(1f))
-                        AdminMetric("Payments", payments.count { it.getString("status") == "pending" }.toString(), Modifier.weight(1f))
+                        AdminMetric("Pending", payments.count { it.getString("status") == "pending" }.toString(), Modifier.weight(1f))
                     } }
+                    item { AdminMetric("Approved revenue", "रु. $approvedRevenue", Modifier.fillMaxWidth()) }
                     item { Text("Recent media", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium) }
                     items(media.take(8), key = { it.id }) { doc -> MediaRow(doc, onDelete = { deleteMediaDocument(doc) }) }
                 }
