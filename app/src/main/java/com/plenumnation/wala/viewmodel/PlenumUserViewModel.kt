@@ -336,6 +336,7 @@ class PlenumUserViewModel(application: Application) : AndroidViewModel(applicati
                 syncStatusMessage = result.statusNote,
                 snackbarMessage = if (!silent) result.statusNote else _uiState.value.snackbarMessage
             )
+            updatedUser?.let { FirebaseBridge.subscribeFcmIfReady(getApplication(), it) }
         }
     }
 
