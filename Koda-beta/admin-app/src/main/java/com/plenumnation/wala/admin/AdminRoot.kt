@@ -177,7 +177,7 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                         AdminMetric("Payments", payments.count { it.getString("status") == "pending" }.toString(), Modifier.weight(1f))
                     } }
                     item { Text("Recent media", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium) }
-                    items(media.take(8), key = { it.id }) { doc -> MediaRow(doc, onDelete = { doc.reference.delete() }) }
+                    items(media.take(8), key = { it.id }) { doc -> MediaRow(doc, onDelete = { deleteMediaDocument(doc) }) }
                 }
                 AdminTab.MUSIC -> item { MediaManager("music", media.filter { it.getString("type") == "music" }) }
                 AdminTab.VIDEOS -> item { MediaManager("video", media.filter { it.getString("type") == "video" }) }
@@ -266,6 +266,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
             onClick = {
                 busy = true
                 message = null
+                var uploadedPath: String? = null
                 val save: (String) -> Unit = { finalUrl ->
                     val doc = hashMapOf<String, Any>(
                         "title" to title.trim(), "subtitle" to subtitle.trim(),
@@ -273,6 +274,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         "type" to type, "status" to "published",
                         "updatedAt" to System.currentTimeMillis()
                     )
+                    if (uploadedPath != null) doc["storagePath"] = uploadedPath
                     db.collection("media").add(doc)
                         .addOnSuccessListener { busy = false; title = ""; subtitle = ""; url = ""; description = ""; selectedUri = null; message = "Saved to live catalogue." }
                         .addOnFailureListener { busy = false; message = it.localizedMessage }
@@ -280,6 +282,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                 val uri = selectedUri
                 if (uri != null) {
                     val path = "media/${type}/${UUID.randomUUID()}"
+                    uploadedPath = path
                     storage.reference.child(path).putFile(uri)
                         .continueWithTask { task ->
                             if (!task.isSuccessful) throw (task.exception ?: Exception("Upload failed"))
@@ -291,7 +294,22 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
         ) { Text(if (busy) "Saving…" else "Publish") }
         if (message != null) Text(message!!, color = AdminTextSecondary)
         Text("Catalogue", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium)
-        items.forEach { doc -> MediaRow(doc, onDelete = { doc.reference.delete() }) }
+        items.forEach { doc -> MediaRow(doc, onDelete = { deleteMediaDocument(doc) }) }
+    }
+}
+
+private fun deleteMediaDocument(doc: DocumentSnapshot) {
+    val storagePath = doc.getString("storagePath")
+    val deleteDocument = { doc.reference.delete() }
+    if (storagePath.isNullOrBlank()) {
+        deleteDocument()
+    } else {
+        storage.reference.child(storagePath).delete()
+            .addOnSuccessListener { deleteDocument() }
+            .addOnFailureListener { error ->
+                // Keep the catalogue entry if its uploaded file could not be removed.
+                android.util.Log.e("PlenumAdmin", "Media file deletion failed", error)
+            }
     }
 }
 
