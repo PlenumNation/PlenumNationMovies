@@ -1,6 +1,8 @@
 const { initializeApp } = require("firebase-admin/app");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getFirestore } = require("firebase-admin/firestore");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 
 initializeApp();
 
@@ -70,5 +72,47 @@ exports.broadcastAdminNotification = onDocumentCreated(
         notificationId: String(event.params.notificationId),
       },
     });
+  }
+);
+
+/**
+ * Expires premium subscriptions and clears the corresponding User App
+ * entitlement. Runs daily in Nepal time; all writes happen server-side.
+ */
+exports.expirePremiumSubscriptions = onSchedule(
+  {
+    schedule: "every day 02:15",
+    timeZone: "Asia/Kathmandu",
+    region: "asia-southeast1",
+  },
+  async () => {
+    const db = getFirestore();
+    const now = Date.now();
+    const expired = await db.collection("subscriptions")
+      .where("status", "==", "active")
+      .where("expiresAt", "<=", now)
+      .get();
+
+    for (let offset = 0; offset < expired.docs.length; offset += 400) {
+      const batch = db.batch();
+      for (const subscription of expired.docs.slice(offset, offset + 400)) {
+        const uid = String(subscription.get("uid") || subscription.id);
+        batch.update(subscription.ref, {
+          status: "expired",
+          updatedAt: now,
+        });
+        batch.set(
+          db.collection("users").doc(uid),
+          {
+            isPremium: false,
+            premiumPlan: "FREE",
+            premiumExpiryMs: 0,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      }
+      await batch.commit();
+    }
   }
 );
