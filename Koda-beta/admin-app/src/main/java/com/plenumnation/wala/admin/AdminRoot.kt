@@ -179,13 +179,13 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                     item { Text("Recent media", color = AdminTextPrimary, style = MaterialTheme.typography.titleMedium) }
                     items(media.take(8), key = { it.id }) { doc -> MediaRow(doc, onDelete = { deleteMediaDocument(doc) }) }
                 }
-                AdminTab.MUSIC -> item { MediaManager("music", media.filter { it.getString("type") == "music" }) }
-                AdminTab.VIDEOS -> item { MediaManager("video", media.filter { it.getString("type") == "video" }) }
-                AdminTab.YOUTUBE -> item { MediaManager("youtube", media.filter { it.getString("type") == "youtube" }) }
+                AdminTab.MUSIC -> item { MediaManager("music", media.filter { it.getString("type")?.equals("SONG", true) == true || it.getString("type")?.equals("music", true) == true }) }
+                AdminTab.VIDEOS -> item { MediaManager("video", media.filter { it.getString("type")?.uppercase() in setOf("VIDEO", "MOVIE") }) }
+                AdminTab.YOUTUBE -> item { MediaManager("youtube", media.filter { it.getString("type")?.equals("YOUTUBE", true) == true }) }
                 AdminTab.USERS -> {
                     item { Text("User management", color = AdminTextPrimary, style = MaterialTheme.typography.headlineSmall) }
                     items(users, key = { it.id }) { user ->
-                        val blocked = user.getBoolean("blocked") == true
+                        val blocked = user.getBoolean("isBlocked") == true || user.getBoolean("blocked") == true
                         Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
@@ -194,7 +194,11 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                                     Text(if (blocked) "Blocked" else "Active", color = if (blocked) AdminAccentRed else Color(0xFF22C55E))
                                 }
                                 TextButton(onClick = {
-                                    user.reference.update("blocked", !blocked, "updatedAt", System.currentTimeMillis())
+                                    user.reference.update(
+                                        "isBlocked", !blocked,
+                                        "blockReason", if (!blocked) "Suspended by Plenum Nation Administrator." else "",
+                                        "updatedAt", System.currentTimeMillis()
+                                    ).addOnFailureListener { error = it.localizedMessage }
                                 }) { Text(if (blocked) "Unblock" else "Block") }
                             }
                         }
@@ -205,7 +209,8 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                     items(payments, key = { it.id }) { p ->
                         Card(colors = CardDefaults.cardColors(containerColor = AdminSurface)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Rs. ${p.getLong("amount") ?: 0L} • ${p.getString("provider") ?: "Manual"}", color = AdminTextPrimary, fontWeight = FontWeight.Bold)
+                                val amountNpr = p.getLong("amountNpr") ?: p.getLong("amount") ?: p.getDouble("amountNpr")?.toLong() ?: 0L
+                                Text("Rs. $amountNpr • ${p.getString("gateway") ?: p.getString("provider") ?: "Manual"}", color = AdminTextPrimary, fontWeight = FontWeight.Bold)
                                 Text("UID: ${p.getString("uid") ?: "—"}", color = AdminTextMuted)
                                 Text("Status: ${p.getString("status") ?: "unknown"}", color = AdminTextSecondary)
                                 if (p.getString("status") == "pending") Row {
@@ -255,6 +260,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
     var subtitle by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var posterUrl by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -272,6 +278,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Media URL (optional if uploading)") })
             OutlinedButton(onClick = { picker.launch(if (type == "music") "audio/*" else "video/*") }) { Text(if (selectedUri == null) "Choose file" else "File selected") }
         }
+        OutlinedTextField(posterUrl, { posterUrl = it }, Modifier.fillMaxWidth(), label = { Text("Poster / artwork URL (optional)") }, singleLine = true)
         OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
         Button(
             enabled = !busy && title.isNotBlank() && (url.isNotBlank() || selectedUri != null),
@@ -280,11 +287,30 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                 message = null
                 var uploadedPath: String? = null
                 val save: (String) -> Unit = { finalUrl ->
+                    val now = System.currentTimeMillis()
+                    val mediaType = when (type) { "music" -> "SONG"; "video" -> "VIDEO"; else -> "YOUTUBE" }
                     val doc = hashMapOf<String, Any>(
-                        "title" to title.trim(), "subtitle" to subtitle.trim(),
-                        "description" to description.trim(), "url" to finalUrl,
-                        "type" to type, "status" to "published",
-                        "updatedAt" to System.currentTimeMillis()
+                        "title" to title.trim(),
+                        "subtitle" to subtitle.trim(),
+                        "artistOrDirector" to subtitle.trim(),
+                        "category" to subtitle.trim().ifBlank { "Entertainment" },
+                        "genre" to "Entertainment",
+                        "description" to description.trim(),
+                        "streamUrl" to finalUrl,
+                        "posterUrl" to posterUrl.trim(),
+                        "youtubeId" to if (type == "youtube") extractYouTubeId(finalUrl) else "",
+                        "type" to mediaType,
+                        "releaseYear" to java.util.Calendar.getInstance().get(java.util.Calendar.YEAR),
+                        "durationSeconds" to 0,
+                        "rating" to 4.5,
+                        "isTrending" to false,
+                        "isPopular" to false,
+                        "isFeatured" to false,
+                        "isRecentlyAdded" to true,
+                        "isPremiumOnly" to false,
+                        "status" to "published",
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     if (uploadedPath != null) doc["storagePath"] = uploadedPath
                     val currentId = editingId
@@ -296,7 +322,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                                     storage.reference.child(oldPath).delete()
                                 }
                                 busy = false
-                                title = ""; subtitle = ""; url = ""; description = ""
+                                title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""
                                 selectedUri = null; editingId = null
                                 message = "Media updated."
                             }
@@ -304,7 +330,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                     } else {
                         db.collection("media").add(doc)
                             .addOnSuccessListener {
-                                busy = false; title = ""; subtitle = ""; url = ""; description = ""
+                                busy = false; title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""
                                 selectedUri = null; message = "Saved to live catalogue."
                             }
                             .addOnFailureListener { busy = false; message = it.localizedMessage }
@@ -325,7 +351,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
         ) { Text(if (busy) "Saving…" else if (editingId != null) "Update media" else "Publish") }
         if (editingId != null) {
             TextButton(onClick = {
-                editingId = null; title = ""; subtitle = ""; url = ""; description = ""; selectedUri = null
+                editingId = null; title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""; selectedUri = null
             }) { Text("Cancel edit") }
         }
         if (message != null) Text(message!!, color = AdminTextSecondary)
@@ -338,13 +364,29 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                     editingId = doc.id
                     title = doc.getString("title") ?: ""
                     subtitle = doc.getString("subtitle") ?: ""
-                    url = doc.getString("url") ?: ""
+                    url = doc.getString("streamUrl") ?: doc.getString("url") ?: ""
                     description = doc.getString("description") ?: ""
+                    posterUrl = doc.getString("posterUrl") ?: ""
                     selectedUri = null
                     message = "Editing selected item."
                 }
             )
         }
+    }
+}
+
+private fun extractYouTubeId(value: String): String {
+    return try {
+        val uri = Uri.parse(value.trim())
+        val host = uri.host.orEmpty().lowercase()
+        when {
+            host == "youtu.be" -> uri.pathSegments.firstOrNull().orEmpty()
+            else -> uri.getQueryParameter("v")
+                ?: uri.pathSegments.takeIf { it.firstOrNull() in setOf("shorts", "embed", "live") }
+                    ?.getOrNull(1).orEmpty()
+        }
+    } catch (_: Exception) {
+        ""
     }
 }
 
