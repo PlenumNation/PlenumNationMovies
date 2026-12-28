@@ -100,7 +100,6 @@ fun PlenumCatalogScreen(
         val db = FirebaseFirestore.getInstance()
         var mediaListener: ListenerRegistration? = null
         var noticesListener: ListenerRegistration? = null
-        var notificationsListener: ListenerRegistration? = null
         var paymentsListener: ListenerRegistration? = null
         var userListener: ListenerRegistration? = null
         var disposed = false
@@ -149,21 +148,7 @@ fun PlenumCatalogScreen(
                 isBlocked = document.getBoolean("isBlocked") == true
                 val expiry = document.getLong("premiumExpiryMs") ?: 0L
                 isPremium = document.getBoolean("isPremium") == true && (expiry == 0L || expiry > System.currentTimeMillis())
-                try {
-                    val messaging = FirebaseMessaging.getInstance()
-                    messaging.subscribeToTopic("plenum_all")
-                    if (isPremium) {
-                        messaging.subscribeToTopic("plenum_premium")
-                        messaging.unsubscribeFromTopic("plenum_free")
-                    } else {
-                        messaging.subscribeToTopic("plenum_free")
-                        messaging.unsubscribeFromTopic("plenum_premium")
-                    }
-                } catch (_: Exception) { }
-            }
-            notificationsListener?.remove()
-            notificationsListener = db.collection("notifications")
-                .addSnapshotListener { _, _ -> /* push messages are delivered by FCM */ }
+                }
             paymentsListener?.remove()
             paymentsListener = db.collection("paymentRequests")
                 .whereEqualTo("uid", uid)
@@ -187,7 +172,6 @@ fun PlenumCatalogScreen(
             disposed = true
             mediaListener?.remove()
             noticesListener?.remove()
-            notificationsListener?.remove()
             paymentsListener?.remove()
             userListener?.remove()
         }
@@ -197,6 +181,21 @@ fun PlenumCatalogScreen(
         if (isBlocked) {
             playerViewModel.pause()
             selectedVideo = null
+        }
+    }
+    LaunchedEffect(userId, isPremium) {
+        if (userId != null) {
+            try {
+                val messaging = FirebaseMessaging.getInstance()
+                messaging.subscribeToTopic("plenum_all")
+                if (isPremium) {
+                    messaging.subscribeToTopic("plenum_premium")
+                    messaging.unsubscribeFromTopic("plenum_free")
+                } else {
+                    messaging.subscribeToTopic("plenum_free")
+                    messaging.unsubscribeFromTopic("plenum_premium")
+                }
+            } catch (_: Exception) { }
         }
     }
 
@@ -266,7 +265,7 @@ fun PlenumCatalogScreen(
                 )
             }
             when {
-                loading && media.isEmpty() && selectedTab != PlenumTab.NOTICES -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                loading && media.isEmpty() && selectedTab != PlenumTab.NOTICES && selectedTab != PlenumTab.PREMIUM -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 selectedTab == PlenumTab.NOTICES -> {
                     if (notices.isEmpty()) Text("No announcements yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
