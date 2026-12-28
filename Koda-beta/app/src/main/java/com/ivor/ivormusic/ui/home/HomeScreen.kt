@@ -242,6 +242,7 @@ fun HomeScreen(
     onNavigateToStats: () -> Unit = {},
     onNavigateToSubscriptions: () -> Unit = {},
     onNavigateToUpdate: () -> Unit = {},
+    onNavigateToPlenumCatalog: () -> Unit = {},
     /** The activity's Recap, for the once-a-year "Your Recap is here" splash. */
     recapViewModel: com.ivor.ivormusic.ui.recap.RecapViewModel? = null,
     onNavigateToVideoPlayer: (VideoItem) -> Unit = {},
@@ -2859,7 +2860,7 @@ fun YourMixContent(
             contentPadding = listPadding,
             modifier = Modifier.fillMaxSize(),
             bar = {
-                TopBarSection(onProfileClick = onProfileClick, onSettingsClick = onSettingsClick, onDownloadsClick = onDownloadsClick, isDarkMode = isDarkMode, viewModel = viewModel, videoMode = videoMode, onVideoModeToggle = onVideoModeToggle, showModeToggle = showModeToggle, modeToggleState = modeToggleState)
+                TopBarSection(onProfileClick = onProfileClick, onSettingsClick = onSettingsClick, onDownloadsClick = onDownloadsClick, onPlenumCatalogClick = onNavigateToPlenumCatalog, isDarkMode = isDarkMode, viewModel = viewModel, videoMode = videoMode, onVideoModeToggle = onVideoModeToggle, showModeToggle = showModeToggle, modeToggleState = modeToggleState)
             }
         ) { barHeight ->
         LazyColumn(
@@ -3083,6 +3084,7 @@ fun TopBarSection(
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onDownloadsClick: () -> Unit = {},
+    onPlenumCatalogClick: () -> Unit = {},
     isDarkMode: Boolean,
     viewModel: HomeViewModel,
     videoMode: Boolean = false,
@@ -3246,6 +3248,21 @@ fun TopBarSection(
             // row with Settings because it brings its own gap (see
             // TopBarDownloadsButton).
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onPlenumCatalogClick,
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = containerColor,
+                        contentColor = iconColor
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.VideoLibrary,
+                        contentDescription = "Plenum Nation catalogue",
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 com.ivor.ivormusic.ui.components.TopBarDownloadsButton(
                     visible = showDownloads,
                     downloading = downloadingIds.isNotEmpty(),
@@ -3282,7 +3299,7 @@ fun TopBarSection(
                 .padding(
                     start = 56.dp,
                     // One 44dp button and its gap for each button drawn.
-                    end = 56.dp * (1 + (if (showModeToggle) 1 else 0) +
+                    end = 56.dp * (2 + (if (showModeToggle) 1 else 0) +
                         (if (showDownloads) 1 else 0))
                 )
         )
