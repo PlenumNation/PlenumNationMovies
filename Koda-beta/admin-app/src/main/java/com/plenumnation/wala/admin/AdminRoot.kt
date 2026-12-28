@@ -351,8 +351,10 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
 private fun approvePayment(request: DocumentSnapshot, onFailure: (String) -> Unit) {
     val uid = request.getString("uid") ?: return onFailure("Payment request is missing the user UID.")
     val amount = request.getLong("amount") ?: request.getDouble("amount")?.toLong() ?: 0L
-    val plan = request.getString("plan") ?: if (amount >= 999L) "yearly" else "monthly"
-    val durationDays = if (plan.equals("yearly", ignoreCase = true)) 365L else 30L
+    if (amount <= 0L) return onFailure("Payment amount must be greater than zero.")
+    val plan = (request.getString("plan") ?: if (amount >= 999L) "yearly" else "monthly").lowercase()
+    if (plan != "monthly" && plan != "yearly") return onFailure("Unsupported subscription plan: $plan")
+    val durationDays = if (plan == "yearly") 365L else 30L
     val now = System.currentTimeMillis()
     val expiresAt = now + durationDays * 24L * 60L * 60L * 1000L
     val subscription = mapOf(
