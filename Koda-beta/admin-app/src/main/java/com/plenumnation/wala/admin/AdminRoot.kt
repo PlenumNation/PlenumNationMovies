@@ -392,19 +392,23 @@ private fun extractYouTubeId(value: String): String {
 
 private fun approvePayment(request: DocumentSnapshot, onFailure: (String) -> Unit) {
     val uid = request.getString("uid") ?: return onFailure("Payment request is missing the user UID.")
-    val amount = request.getLong("amount") ?: request.getDouble("amount")?.toLong() ?: 0L
+    val amount = request.getLong("amountNpr")
+        ?: request.getLong("amount")
+        ?: request.getDouble("amountNpr")?.toLong()
+        ?: request.getDouble("amount")?.toLong()
+        ?: 0L
     if (amount <= 0L) return onFailure("Payment amount must be greater than zero.")
-    val plan = (request.getString("plan") ?: if (amount >= 999L) "yearly" else "monthly").lowercase()
-    if (plan != "monthly" && plan != "yearly") return onFailure("Unsupported subscription plan: $plan")
-    val durationDays = if (plan == "yearly") 365L else 30L
+    val plan = (request.getString("plan") ?: if (amount >= 999L) "YEARLY" else "MONTHLY").uppercase()
+    if (plan != "MONTHLY" && plan != "YEARLY") return onFailure("Unsupported subscription plan: $plan")
+    val durationDays = if (plan == "YEARLY") 365L else 30L
     val now = System.currentTimeMillis()
     val expiresAt = now + durationDays * 24L * 60L * 60L * 1000L
     val subscription = mapOf(
         "uid" to uid,
         "plan" to plan,
         "status" to "active",
-        "amount" to amount,
-        "provider" to (request.getString("provider") ?: "manual"),
+        "amountNpr" to amount,
+        "gateway" to (request.getString("gateway") ?: request.getString("provider") ?: "MANUAL"),
         "paymentRequestId" to request.id,
         "startedAt" to now,
         "expiresAt" to expiresAt,
@@ -416,7 +420,21 @@ private fun approvePayment(request: DocumentSnapshot, onFailure: (String) -> Uni
             mapOf("status" to "approved", "reviewedAt" to now,
                 "reviewedBy" to (auth.currentUser?.uid ?: "admin"))
         )
-        batch.set(db.collection("subscriptions").document(uid), subscription)
+        batch.set(
+            db.collection("subscriptions").document(uid),
+            subscription
+        )
+        batch.set(
+            db.collection("users").document(uid),
+            mapOf(
+                "uid" to uid,
+                "isPremium" to true,
+                "premiumPlan" to plan,
+                "premiumExpiryMs" to expiresAt,
+                "updatedAt" to now
+            ),
+            com.google.firebase.firestore.SetOptions.merge()
+        )
     }.addOnFailureListener { onFailure(it.localizedMessage ?: "Could not approve payment.") }
 }
 
