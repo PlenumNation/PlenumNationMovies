@@ -55,8 +55,15 @@ exports.broadcastAdminNotification = onDocumentCreated(
     const body = String(notification.message || "").trim();
     if (!body) return;
 
+    const audience = String(notification.target || "ALL").toUpperCase();
+    const topic = audience === "PREMIUM"
+      ? "plenum_premium"
+      : audience === "FREE"
+        ? "plenum_free"
+        : "plenum_all";
+
     await getMessaging().send({
-      topic: "plenum_all",
+      topic,
       notification: { title, body },
       data: {
         type: "admin_notification",
