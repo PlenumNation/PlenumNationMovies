@@ -209,8 +209,19 @@ private fun AdminWorkspace(onSignOut: () -> Unit) {
                                 Text("UID: ${p.getString("uid") ?: "—"}", color = AdminTextMuted)
                                 Text("Status: ${p.getString("status") ?: "unknown"}", color = AdminTextSecondary)
                                 if (p.getString("status") == "pending") Row {
-                                    TextButton(onClick = { p.reference.update("status", "approved", "reviewedAt", System.currentTimeMillis()) }) { Text("Approve") }
-                                    TextButton(onClick = { p.reference.update("status", "rejected", "reviewedAt", System.currentTimeMillis()) }) { Text("Reject") }
+                                    TextButton(onClick = {
+                                        if (p.getString("uid").isNullOrBlank()) {
+                                            error = "Payment request is missing the user UID."
+                                        } else {
+                                            approvePayment(p) { error = it }
+                                        }
+                                    }) { Text("Approve") }
+                                    TextButton(onClick = {
+                                        p.reference.update(
+                                            mapOf("status" to "rejected", "reviewedAt" to System.currentTimeMillis(),
+                                                "reviewedBy" to (auth.currentUser?.uid ?: "admin"))
+                                        ).addOnFailureListener { error = it.localizedMessage }
+                                    }) { Text("Reject") }
                                 }
                             }
                         }
@@ -335,6 +346,34 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
             )
         }
     }
+}
+
+private fun approvePayment(request: DocumentSnapshot, onFailure: (String) -> Unit) {
+    val uid = request.getString("uid") ?: return onFailure("Payment request is missing the user UID.")
+    val amount = request.getLong("amount") ?: request.getDouble("amount")?.toLong() ?: 0L
+    val plan = request.getString("plan") ?: if (amount >= 999L) "yearly" else "monthly"
+    val durationDays = if (plan.equals("yearly", ignoreCase = true)) 365L else 30L
+    val now = System.currentTimeMillis()
+    val expiresAt = now + durationDays * 24L * 60L * 60L * 1000L
+    val subscription = mapOf(
+        "uid" to uid,
+        "plan" to plan,
+        "status" to "active",
+        "amount" to amount,
+        "provider" to (request.getString("provider") ?: "manual"),
+        "paymentRequestId" to request.id,
+        "startedAt" to now,
+        "expiresAt" to expiresAt,
+        "updatedAt" to now
+    )
+    db.runBatch { batch ->
+        batch.update(
+            request.reference,
+            mapOf("status" to "approved", "reviewedAt" to now,
+                "reviewedBy" to (auth.currentUser?.uid ?: "admin"))
+        )
+        batch.set(db.collection("subscriptions").document(uid), subscription)
+    }.addOnFailureListener { onFailure(it.localizedMessage ?: "Could not approve payment.") }
 }
 
 private fun deleteMediaDocument(doc: DocumentSnapshot) {
