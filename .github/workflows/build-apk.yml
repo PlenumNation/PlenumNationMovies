@@ -44,6 +44,12 @@ jobs:
             gradle assembleDebug --no-daemon --stacktrace
           fi
 
+      - name: Build original Koda User and Admin apps
+        working-directory: Koda-beta
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug :admin-app:assembleDebug --no-daemon --stacktrace
+
       - name: Collect APKs
         run: |
           mkdir -p dist
