@@ -17,11 +17,11 @@ await getAuth().setCustomUserClaims('REPLACE_WITH_ADMIN_UID', { admin: true });
 5. Sign in with that email/password in the Admin app. The app refreshes the ID token and refuses access unless the `admin` claim is true.
 
 ## Data collections
-- `media/{id}`: `title`, `subtitle`, `description`, `url`, `type` (`music`, `video`, `youtube`), `status` (`published`), optional `storagePath` for files uploaded by Admin, and `updatedAt`.
-- `users/{uid}`: `displayName`, `email`, `blocked`, `updatedAt`.
-- `paymentRequests/{id}`: `uid`, `amount`, `plan` (`monthly` or `yearly`), `provider`, `status` (`pending`, `approved`, `rejected`). Admin approval atomically marks the request approved and writes `subscriptions/{uid}` with the plan and its 30-day or 365-day expiry. This is manual review, not automated gateway verification.
+- `media/{id}`: `title`, `subtitle`, `artistOrDirector`, `category`, `genre`, `description`, `streamUrl`, `posterUrl`, `youtubeId`, `type` (`SONG`, `VIDEO`, `MOVIE`, `YOUTUBE`), `status` (`published`), optional `storagePath` for files uploaded by Admin, and `createdAt` / `updatedAt`.
+- `users/{uid}`: `displayName`, `email`, `isBlocked`, `blockReason`, `isPremium`, `premiumPlan`, `premiumExpiryMs`, `updatedAt`.
+- `paymentRequests/{id}`: `uid`, `amountNpr`, `plan` (`MONTHLY` or `YEARLY`), `gateway`, `status` (`pending`, `approved`, `rejected`). Admin approval atomically marks the request approved, writes `subscriptions/{uid}`, and updates the user's `isPremium`, `premiumPlan`, and `premiumExpiryMs` fields. This is manual review, not automated gateway verification.
 - `subscriptions/{uid}`: `uid`, `plan`, `status` (`active`), `amount`, `provider`, `paymentRequestId`, `startedAt`, `expiresAt`, `updatedAt`.
-- `announcements/{id}`: `title`, `body`, `active`, `createdAt`.
+- `announcements/{id}`: `title`, `body`, `active`, `createdAt`. The User App reads active announcements from Firestore.
 
 ## Deploy rules
 From the repository root, install Firebase CLI, select the correct Firebase project, then run `firebase deploy --only firestore:rules,storage,database`. Review the rules in `Koda-beta/firestore.rules`, `Koda-beta/storage.rules`, and `firebase/database.rules.json` against your final schema first. Test with Firebase Emulator before production deployment.
