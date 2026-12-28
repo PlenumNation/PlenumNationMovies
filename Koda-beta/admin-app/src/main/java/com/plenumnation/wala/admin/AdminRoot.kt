@@ -272,6 +272,8 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
     var url by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var posterUrl by remember { mutableStateOf("") }
+    var premiumOnly by remember { mutableStateOf(false) }
+    var featured by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -290,6 +292,16 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
             OutlinedButton(onClick = { picker.launch(if (type == "music") "audio/*" else "video/*") }) { Text(if (selectedUri == null) "Choose file" else "File selected") }
         }
         OutlinedTextField(posterUrl, { posterUrl = it }, Modifier.fillMaxWidth(), label = { Text("Poster / artwork URL (optional)") }, singleLine = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = featured, onCheckedChange = { featured = it })
+                Text("Featured")
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = premiumOnly, onCheckedChange = { premiumOnly = it })
+                Text("Premium only")
+            }
+        }
         OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
         Button(
             enabled = !busy && title.isNotBlank() && (url.isNotBlank() || selectedUri != null),
@@ -316,9 +328,9 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         "rating" to 4.5,
                         "isTrending" to false,
                         "isPopular" to false,
-                        "isFeatured" to false,
+                        "isFeatured" to featured,
                         "isRecentlyAdded" to true,
-                        "isPremiumOnly" to false,
+                        "isPremiumOnly" to premiumOnly,
                         "status" to "published",
                         "createdAt" to now,
                         "updatedAt" to now
@@ -334,6 +346,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                                 }
                                 busy = false
                                 title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""
+                                premiumOnly = false; featured = false
                                 selectedUri = null; editingId = null
                                 message = "Media updated."
                             }
@@ -342,6 +355,7 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                         db.collection("media").add(doc)
                             .addOnSuccessListener {
                                 busy = false; title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""
+                                premiumOnly = false; featured = false
                                 selectedUri = null; message = "Saved to live catalogue."
                             }
                             .addOnFailureListener { busy = false; message = it.localizedMessage }
@@ -362,7 +376,8 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
         ) { Text(if (busy) "Saving…" else if (editingId != null) "Update media" else "Publish") }
         if (editingId != null) {
             TextButton(onClick = {
-                editingId = null; title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""; selectedUri = null
+                editingId = null; title = ""; subtitle = ""; url = ""; description = ""; posterUrl = ""
+                premiumOnly = false; featured = false; selectedUri = null
             }) { Text("Cancel edit") }
         }
         if (message != null) Text(message!!, color = AdminTextSecondary)
@@ -378,6 +393,8 @@ private fun MediaManager(type: String, items: List<DocumentSnapshot>) {
                     url = doc.getString("streamUrl") ?: doc.getString("url") ?: ""
                     description = doc.getString("description") ?: ""
                     posterUrl = doc.getString("posterUrl") ?: ""
+                    premiumOnly = doc.getBoolean("isPremiumOnly") == true
+                    featured = doc.getBoolean("isFeatured") == true
                     selectedUri = null
                     message = "Editing selected item."
                 }
