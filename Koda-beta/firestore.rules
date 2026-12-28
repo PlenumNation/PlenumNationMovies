@@ -31,6 +31,10 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow update, delete: if isAdmin();
     }
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (signedIn() && !isBlocked());
+      allow create, update, delete: if isAdmin();
+    }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (resource.data.active == true && !isBlocked());
       allow create, update, delete: if isAdmin();
