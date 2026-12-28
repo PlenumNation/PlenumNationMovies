@@ -424,7 +424,10 @@ fun PlenumCatalogScreen(
                                                     val officialUrl = if (youtubeId.isNotBlank()) "https://www.youtube.com/watch?v=$youtubeId" else streamUrl
                                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(officialUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                                 }
-                                                else -> selectedVideo = title to streamUrl
+                                                else -> {
+                                                    playerViewModel.pause()
+                                                    selectedVideo = title to streamUrl
+                                                }
                                             }
                                         }
                                     ) {
