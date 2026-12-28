@@ -84,6 +84,13 @@ fun PlenumCatalogScreen(
     var userId by remember { mutableStateOf<String?>(null) }
     var isBlocked by remember { mutableStateOf(false) }
     var isPremium by remember { mutableStateOf(false) }
+    var paymentRequests by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var selectedPlan by remember { mutableStateOf("MONTHLY") }
+    var selectedGateway by remember { mutableStateOf("ESEWA") }
+    var transactionRef by remember { mutableStateOf("") }
+    var proofNote by remember { mutableStateOf("") }
+    var paymentMessage by remember { mutableStateOf<String?>(null) }
+    var paymentSubmitting by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(PlenumTab.MUSIC) }
     var search by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -94,6 +101,7 @@ fun PlenumCatalogScreen(
         var mediaListener: ListenerRegistration? = null
         var noticesListener: ListenerRegistration? = null
         var notificationsListener: ListenerRegistration? = null
+        var paymentsListener: ListenerRegistration? = null
         var userListener: ListenerRegistration? = null
         var disposed = false
 
@@ -156,6 +164,12 @@ fun PlenumCatalogScreen(
             notificationsListener?.remove()
             notificationsListener = db.collection("notifications")
                 .addSnapshotListener { _, _ -> /* push messages are delivered by FCM */ }
+            paymentsListener?.remove()
+            paymentsListener = db.collection("paymentRequests")
+                .whereEqualTo("uid", uid)
+                .addSnapshotListener { snapshot, _ ->
+                    if (snapshot != null) paymentRequests = snapshot.documents.sortedByDescending { it.getLong("createdAt") ?: 0L }
+                }
         }
 
         val current = auth.currentUser
@@ -174,6 +188,7 @@ fun PlenumCatalogScreen(
             mediaListener?.remove()
             noticesListener?.remove()
             notificationsListener?.remove()
+            paymentsListener?.remove()
             userListener?.remove()
         }
     }
@@ -192,7 +207,7 @@ fun PlenumCatalogScreen(
                 PlenumTab.MUSIC -> type == "SONG" || type == "MUSIC"
                 PlenumTab.VIDEO -> type == "VIDEO" || type == "MOVIE"
                 PlenumTab.YOUTUBE -> type == "YOUTUBE"
-                PlenumTab.NOTICES -> false
+                PlenumTab.PREMIUM, PlenumTab.NOTICES -> false
             }
             val text = listOf(
                 doc.getString("title").orEmpty(),
@@ -241,7 +256,7 @@ fun PlenumCatalogScreen(
                     )
                 }
             }
-            if (selectedTab != PlenumTab.NOTICES) {
+            if (selectedTab != PlenumTab.NOTICES && selectedTab != PlenumTab.PREMIUM) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
@@ -260,6 +275,97 @@ fun PlenumCatalogScreen(
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(doc.getString("title") ?: "Plenum Nation", fontWeight = FontWeight.Bold)
                                     Text(doc.getString("body") ?: doc.getString("message") ?: "")
+                                }
+                            }
+                        }
+                    }
+                }
+                selectedTab == PlenumTab.PREMIUM -> {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(if (isPremium) "Premium is active" else "Plenum Premium", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text("Monthly: रु. ९९  •  Yearly: रु. ९९९")
+                                    Text("Choose a plan and submit your transaction reference. Admin will verify the payment manually.")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = selectedPlan == "MONTHLY", onClick = { selectedPlan = "MONTHLY" }, label = { Text("Monthly रु. 99") })
+                                        FilterChip(selected = selectedPlan == "YEARLY", onClick = { selectedPlan = "YEARLY" }, label = { Text("Yearly रु. 999") })
+                                    }
+                                    Text("Payment method", fontWeight = FontWeight.SemiBold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = selectedGateway == "ESEWA", onClick = { selectedGateway = "ESEWA" }, label = { Text("eSewa") })
+                                        FilterChip(selected = selectedGateway == "KHALTI", onClick = { selectedGateway = "KHALTI" }, label = { Text("Khalti") })
+                                        FilterChip(selected = selectedGateway == "MANUAL", onClick = { selectedGateway = "MANUAL" }, label = { Text("Manual") })
+                                    }
+                                    OutlinedTextField(
+                                        value = transactionRef,
+                                        onValueChange = { transactionRef = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Transaction ID / reference") },
+                                        singleLine = true
+                                    )
+                                    OutlinedTextField(
+                                        value = proofNote,
+                                        onValueChange = { proofNote = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Payment proof note (optional)") },
+                                        minLines = 2
+                                    )
+                                    Button(
+                                        enabled = !isBlocked && !paymentSubmitting && userId != null && transactionRef.isNotBlank(),
+                                        onClick = {
+                                            val uid = userId ?: return@Button
+                                            paymentSubmitting = true
+                                            paymentMessage = null
+                                            val now = System.currentTimeMillis()
+                                            val amount = if (selectedPlan == "YEARLY") 999L else 99L
+                                            val requestId = java.util.UUID.randomUUID().toString()
+                                            FirebaseFirestore.getInstance().collection("paymentRequests").document(requestId)
+                                                .set(
+                                                    mapOf(
+                                                        "id" to requestId,
+                                                        "uid" to uid,
+                                                        "userName" to "Koda Listener",
+                                                        "userEmail" to (FirebaseAuth.getInstance().currentUser?.email ?: ""),
+                                                        "plan" to selectedPlan,
+                                                        "amountNpr" to amount,
+                                                        "gateway" to selectedGateway,
+                                                        "transactionRef" to transactionRef.trim(),
+                                                        "proofNote" to proofNote.trim(),
+                                                        "status" to "pending",
+                                                        "createdAt" to now,
+                                                        "updatedAt" to now
+                                                    )
+                                                )
+                                                .addOnSuccessListener {
+                                                    paymentSubmitting = false
+                                                    paymentMessage = "Payment request submitted. Waiting for Admin review."
+                                                    transactionRef = ""
+                                                    proofNote = ""
+                                                }
+                                                .addOnFailureListener {
+                                                    paymentSubmitting = false
+                                                    paymentMessage = it.localizedMessage ?: "Could not submit payment request."
+                                                }
+                                        }
+                                    ) { Text(if (paymentSubmitting) "Submitting…" else "Submit payment request") }
+                                    if (paymentMessage != null) Text(paymentMessage!!, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        item { Text("Your payment requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        if (paymentRequests.isEmpty()) {
+                            item { Text("No payment requests yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        } else {
+                            items(paymentRequests, key = { it.id }) { request ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("रु. ${request.getLong("amountNpr") ?: 0L} • ${request.getString("plan") ?: "MONTHLY"}", fontWeight = FontWeight.SemiBold)
+                                        Text("Method: ${request.getString("gateway") ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Status: ${request.getString("status") ?: "pending"}", color = MaterialTheme.colorScheme.primary)
+                                        request.getString("rejectionReason")?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                    }
                                 }
                             }
                         }
