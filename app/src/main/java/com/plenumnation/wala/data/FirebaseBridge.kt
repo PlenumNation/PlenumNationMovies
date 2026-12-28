@@ -198,12 +198,13 @@ object FirebaseBridge {
         }
         if (isFirebaseSdkReady(context)) {
             val announcements = fetchFirestoreAnnouncements()
-            if (announcements != null) {
-                notifList = (notifList.orEmpty() + announcements)
+            val adminNotifications = fetchFirestoreNotifications()
+            if (announcements != null || adminNotifications != null) {
+                notifList = (notifList.orEmpty() + announcements.orEmpty() + adminNotifications.orEmpty())
                     .distinctBy { it.id }
                     .sortedByDescending { it.createdAt }
                 anySuccess = true
-                notes += "Firestore announcements synced (${announcements.size})"
+                notes += "Firestore notifications synced (${announcements.orEmpty().size + adminNotifications.orEmpty().size})"
             }
         }
 
@@ -371,6 +372,28 @@ object FirebaseBridge {
                                 createdAt = doc.getLong("createdAt") ?: 0L
                             )
                         }.filter { it.message.isNotBlank() }
+                        cont.resume(items)
+                    }
+                    .addOnFailureListener { cont.resume(null) }
+            } catch (_: Exception) {
+                cont.resume(null)
+            }
+        }
+    }
+
+    private suspend fun fetchFirestoreNotifications(): List<AppNotification>? {
+        return suspendCancellableCoroutine { cont ->
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("notifications")
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        val items = snapshot.documents.map { doc ->
+                            AppNotification.fromJson(
+                                JSONObject(doc.data ?: emptyMap<String, Any>()),
+                                doc.id
+                            )
+                        }
                         cont.resume(items)
                     }
                     .addOnFailureListener { cont.resume(null) }
