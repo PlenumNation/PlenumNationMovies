@@ -16,9 +16,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val vm: MovieViewModel by viewModel()
 
         setContent {
+            val vm: MovieViewModel = viewModel()
             val state by vm.state.collectAsState()
             val darkTheme = shouldUseDarkTheme(state.prefs.themeMode)
 
