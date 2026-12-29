@@ -142,7 +142,7 @@ fun MovieDetailScreen(
                                     "Rating: ${String.format(Locale.US, "%.1f", movie.rating)}/10 · ${formatRuntime(movie.runtime)}\n" +
                                     movie.synopsis
                                 val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clip?.primaryClip = ClipData.newPlainText("Plenum Nation Movies", summary)
+                                clip?.setPrimaryClip(ClipData.newPlainText("Plenum Nation Movies", summary))
                                 vm.notify("Film details copied to clipboard")
                             }) {
                                 Icon(
@@ -400,7 +400,7 @@ fun MovieDetailScreen(
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, vertical = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)
                 ) {
                     items(similar, key = { it.id }) { item ->
                         MovieGridCard(

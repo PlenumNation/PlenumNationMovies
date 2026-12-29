@@ -123,5 +123,5 @@ fun formatRuntime(minutes: Int): String {
 fun formatTotalRuntime(totalMinutes: Long): String {
     val hours = totalMinutes / 60L
     val rest = totalMinutes % 60L
-    return if (hours == 0) "${rest} min" else "${hours}h ${rest}m"
+    return if (hours == 0L) "${rest} min" else "${hours}h ${rest}m"
 }

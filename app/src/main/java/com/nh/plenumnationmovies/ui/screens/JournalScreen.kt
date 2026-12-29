@@ -60,7 +60,7 @@ fun JournalScreen(
     var reviewMovie by remember { mutableStateOf<Movie?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, top = 16.dp)) {
+        Column(modifier = Modifier.padding(start = 18.dp, top = 16.dp, end = 18.dp)) {
             Text(
                 text = "Journal",
                 style = MaterialTheme.typography.displayMedium,

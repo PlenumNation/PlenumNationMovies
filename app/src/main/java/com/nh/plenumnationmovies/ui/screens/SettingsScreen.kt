@@ -196,7 +196,7 @@ fun SettingsScreen(
                             // Clipboard fallback still delivers the backup.
                         }
                         val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        clip?.primaryClip = ClipData.newPlainText("Plenum Nation Movies Backup", json)
+                        clip?.setPrimaryClip(ClipData.newPlainText("Plenum Nation Movies Backup", json))
                         vm.notify("Backup copied to clipboard and saved to device storage")
                     },
                     modifier = Modifier.fillMaxWidth()
