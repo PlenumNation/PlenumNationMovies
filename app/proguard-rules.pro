@@ -1,4 +1,3 @@
--keep class com.plenumnation.wala.** { *; }
--keepattributes *Annotation*
--dontwarn com.google.firebase.**
--dontwarn androidx.media3.**
+# Keep Compose and Kotlin metadata untouched; R8 full mode is disabled in gradle.properties.
+-dontwarn androidx.compose.**
+-keep class com.nh.plenumnationmovies.model.** { *; }

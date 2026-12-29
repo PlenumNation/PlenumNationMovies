@@ -4,16 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Reel -->
     <path
-        android:fillColor="#F59E0B"
-        android:pathData="M38,30L43,21L50,27L54,19L58,27L65,21L70,30Z" />
+        android:fillColor="#FBF4EA"
+        android:pathData="M34,32h40a6,6 0,0 1,6 6v32a6,6 0,0 1,-6 6h-40a6,6 0,0 1,-6 -6v-32a6,6 0,0 1,6 -6z" />
     <path
-        android:fillColor="#EF4444"
-        android:pathData="M35,34L72,52L35,70Z" />
+        android:fillColor="#6D3B2A"
+        android:pathData="M42,42a5,5 0,1 0,0 10a5,5 0,0 0,0 -10zM66,42a5,5 0,1 0,0 10a5,5 0,0 0,0 -10zM42,58a5,5 0,1 0,0 10a5,5 0,0 0,0 -10zM66,58a5,5 0,1 0,0 10a5,5 0,0 0,0 -10z" />
+    <!-- Play triangle -->
     <path
-        android:fillColor="#8B5CF6"
-        android:pathData="M35,52L72,52L35,70Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M43,43L59,52L43,61Z" />
+        android:fillColor="#E8A77E"
+        android:pathData="M50,47 L62,54 L50,61 Z" />
 </vector>

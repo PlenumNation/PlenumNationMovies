@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="plenum_bg_dark">#0A0B1E</color>
-    <color name="plenum_surface_dark">#14162C</color>
-    <color name="plenum_purple">#8B5CF6</color>
-    <color name="plenum_red">#EF4444</color>
-    <color name="plenum_gold">#F59E0B</color>
+    <color name="ic_launcher_background">#6D3B2A</color>
+    <color name="warm_cream">#FCF8F2</color>
+    <color name="espresso">#2B211B</color>
 </resources>

@@ -12,6 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-
-rootProject.name = "PLENUMNATIONPROFESSIONALApp"
-include(":app", ":admin-app")
+rootProject.name = "Plenum Nation Movies"
+include(":app")
